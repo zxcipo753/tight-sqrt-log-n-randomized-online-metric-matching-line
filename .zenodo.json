@@ -1,0 +1,18 @@
+{
+  "title": "The Tight Randomized Competitive Ratio for Online Metric Matching on the Real Line",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-29",
+  "version": "1.0.0",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "description": "We prove that the optimal randomized competitive ratio for online metric matching on the real line is Θ(√(log n)) against an oblivious adversary. The n servers have arbitrary known locations. Each request must be matched immediately and irrevocably to an unused server. Our upper bound uses a martingale lifting theorem on a grid. A spatially 1-Lipschitz supermartingale on a finite probability tree admits a dominating martingale with the same initial values and Lipschitz constant O(√(1 + log m)) on a grid of m edges, independently of the time horizon. Linear programming duality and minimax give a single fractional policy for all request sequences. Transport on the line and one random shift implement it with integral decisions and zero advice. The prefix program is computable but can be exponentially large. A discrete form of the lower bound of Peserico and Scquizzato gives the matching order for every n ≥ 2. The companion program verify.py checks finite examples and inequalities using exact arithmetic."
+}
