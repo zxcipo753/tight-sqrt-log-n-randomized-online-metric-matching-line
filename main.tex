@@ -1,9 +1,7 @@
 \documentclass[11pt,letterpaper]{article}
 \usepackage[margin=1in,footskip=30pt]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
-\usepackage{xcolor}
-\definecolor{inklink}{RGB}{24,46,66}
-\usepackage[colorlinks=true,allcolors=inklink,bookmarksnumbered]{hyperref}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
 \hypersetup{pdftitle={Polynomial-Time Tight Theta(sqrt(log n))-Competitive Randomized Online Metric Matching on the Real Line},
   pdfauthor={Qian Peng and Peiwei Wu},
   pdfsubject={Online algorithms and competitive analysis}}
@@ -1384,7 +1382,6 @@ input law. This works also with zero extra servers. It makes no
 assumption that an algorithm refuses far matches. This completes
 the proof of Theorem~\ref{thm:main}.\hfill$\square$
 
-\clearpage
 \section*{Scope of the finite checks}
 
 The companion program \texttt{verify.py} checks exact rational examples
@@ -1400,6 +1397,7 @@ processes 132 requests at site $1$. It checks the deletion at step
 This is a direct grid test. The default selector uses the binary rule
 at this size.
 
+\clearpage
 The program also checks small binary partitions, transport, replay
 accounting and marked deletions. It computes optimal expected online
 and offline costs on the dyadic instances with $1,3,7,15$ servers.
@@ -1412,9 +1410,21 @@ reductions to arbitrary inputs are analytical. The program uses
 coordinatewise integer square roots for testing the cuts. The work
 bound in Section~\ref{sec:work} uses a shared scalar bisection.
 
+\section*{Formalization}
+
+The Lean~4 proofs establish the lower bound for all $n\ge2$, the three
+prefix guarantees for $2\le n\le32$, and an $O(\log^2 n)$ prefix bound
+using finitely many fair bits for general $n$. They prove
+Lemma~\ref{lem:cuts} in the adaptive oracle model by a centerpoint argument
+and bound the arithmetic circuit sizes for the matrix updates and reverse
+projections. The general $O(\sqrt{\log n})$ upper bound, the unrestricted
+lifts in Theorem~\ref{lem:lift} and Lemma~\ref{lem:affine}, the full
+$O(n^5\log^7(2n))$ work bound and polynomial bit complexity remain
+unformalized.
+
 \section*{Author contributions and use of AI}
 
-Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{9}
 \small
