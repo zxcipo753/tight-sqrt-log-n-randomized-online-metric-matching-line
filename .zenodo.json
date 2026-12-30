@@ -3,7 +3,7 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-29",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -14,7 +14,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "We give a polynomial-time randomized algorithm for online metric matching on the real line with optimal competitive ratio Θ(√(log n)) against an oblivious adversary. The n known servers may coincide. Each request takes an unused label immediately and irrevocably, with no advice or lookahead and no additive loss. The worst-case work per arrival is O(n⁵ log⁷(2n)) exact arithmetic operations and comparisons, including integer division for dyadic rounding. Rational inputs admit polynomial bit complexity. On a grid we lift spatially 1-Lipschitz supermartingales to dominating martingales with the same initial values and a Lipschitz bound independent of the time horizon. To compute a decision on the observed prefix, we maintain an affine inequality for all Lipschitz prices. An ellipsoid accuracy certificate combines fractional responses, and a single random shift implements the resulting deletions on the original labels. A discrete refinement of the lower bound of Peserico and Scquizzato gives the matching order for every n ≥ 2. The accompanying Lean 4 proofs cover the lower bound for every size, all three prefix guarantees through 32 servers, a general log-squared prefix bound, the adaptive oracle-call lemma and selected matrix computations.",
+  "description": "We characterize the optimal randomized competitive ratio for online metric matching on the real line for each fixed list of servers. Let H be the largest entropy, over intervals with server endpoints, of the lengths of the consecutive gaps divided by the interval length. The optimal ratio is Θ(√(1 + H)). In particular the worst ratio over placements of a ≥ 2 distinct sites is Θ(√(log a)) for every prescribed vector of positive integer capacities. The same entropy governs the spatial Lipschitz constant needed to dominate a supermartingale by a martingale with the same initial prices. The affine construction tests prices only at supply sites. In the lower bound, exchanging the probability masses of sibling intervals controls the expected imbalance on irregular sets. For n explicitly listed labels, the algorithm uses O(log n) fair bits in total and O((a⁴ + n²) log(2n)) exact arithmetic operations and comparisons per arrival. Its expected guarantee holds on every fixed prefix against an oblivious adversary, with no advice, lookahead, reassignment or additive loss.",
   "license": "cc-by-4.0",
   "contributors": [
     {

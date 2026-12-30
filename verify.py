@@ -19,241 +19,8 @@ if not __debug__:
     raise SystemExit("Run without -O to enable assertions")
 
 
-# Unit-grid martingales, transport and the all-size lower bound.
-GRID_K = 10**9
-GRID_B = 10**5 * GRID_K
-GRID_A = 100 * GRID_B**2
+# Exact finite transport and lower-bound checks.
 ZERO, ONE = Q(0), Q(1)
-
-
-def grid_bound(m):
-    return 1000 * GRID_B * (1 + isqrt(m.bit_length() - 1))
-
-
-def theta(e, a, length):
-    # Unit edge [e,e+1] evaluated at its midpoint.
-    t = Q(2 * (e-a) + 1, 2 * length)
-    return max(ZERO, min(ONE, 128*t - 1, 127 - 128*t))
-
-
-def tv(vec):
-    return abs(vec[0]) + sum(abs(a-b) for a, b in zip(vec, vec[1:])) + abs(vec[-1])
-
-
-def grid_constants():
-    assert Q(1, 9) - Q(1, 32) - Q(1, 128) >= Q(1, 16)
-    assert 2 * Q(1, 7) + 16 * Q(5, 112) == 1
-    assert 5*GRID_K > 112*(10**6+128)
-    assert (10**6+1)*(GRID_K+1)+GRID_B <= 12*GRID_B
-    assert (16+8+8192)*(GRID_K+1) <= GRID_B
-    assert 2*(1+GRID_A)*128 <= (1000*GRID_B)**2
-    assert 1-2*Q(1, 8)-Q(1, 64) >= Q(1, 2)
-    assert 2*1024 + 8*129 <= 4096
-    assert 1100*128 + 512 + 129 + 1 + 129 + 1 <= 10**6
-    def affine_mass(b):
-        return [(0,1-Q(1,b)),(b,Q(1,b))]
-    for k in range(1,32):
-        assert dist(affine_mass(2**k), affine_mass(2**(k+1))) == 1
-    count = 0
-    for length in list(range(1, 74)) + [96, 127, 128, 129, 248, 255, 256, 257, 511]:
-        t = [theta(i, 0, length) for i in range(length)]
-        assert tv(t) <= 2
-        for i in range(length+1):
-            if 9*i <= 8*length:
-                assert sum(t[i:]) - Q(length, 128) >= Q(length, 16)
-            if i*128 <= length:
-                assert sum(t[:i]) == 0
-        for d in {1, 2, 5, length//3, length-1}:
-            if d <= 0:
-                continue
-            for left in {0, d//2, d}:
-                diff = [theta(i, -left, length+d) - theta(i, 0, length)
-                        for i in range(-left, length+d-left)]
-                assert tv(diff)*length <= 1024*d
-                assert sum(map(abs, diff)) <= 129*d
-                count += 1
-    print("Constants and sampled taper enlargements passed", count)
-
-
-def dist(mu, nu):
-    """W1 by sorted two-pointer transport of probability atoms."""
-    a, b = [list(v) for v in mu], [list(v) for v in nu]
-    cost = ZERO
-    while a and b:
-        z = min(a[-1][1], b[-1][1])
-        cost += z*abs(a[-1][0]-b[-1][0])
-        for p in (a, b):
-            p[-1][1] -= z
-            if not p[-1][1]:
-                p.pop()
-    assert not (a or b)
-    return cost
-
-
-def value(mu, f):
-    return sum(t*f[i] for i, t in mu)
-
-
-def slopes(g):
-    return [b-a for a, b in zip(g, g[1:])]
-
-
-class MartingaleLift:
-    """Selected branches of actual binary supermartingales, compressed in time.
-
-    At each complete cycle the current f is zero, the chosen child is zero,
-    its sibling is -2d, and both have probability 1/2. A long run without a
-    deletion repeats exactly the same linear update. The last cycle is split
-    off so that the innovation uses the new, post-deletion interpolation.
-    """
-    def __init__(self, m):
-        self.m = m
-        self.M = grid_bound(m)
-        self.grid = range(m+1)
-        self.active = list(self.grid)
-        self.g = [ZERO]*(m+1)
-        self.sig = [ZERO]*m
-        self.pay = [ZERO]*(m+1)
-        self.move = [ZERO]*(m+1)
-        self.probs = [((i, ONE),) for i in self.grid]
-        self.cycles = 0
-        self.deletions = 0
-
-    def kernels(self):
-        p = [None]*(self.m+1)
-        for x in self.grid:
-            if x <= self.active[0]:
-                p[x] = ((self.active[0], ONE),)
-            if x >= self.active[-1]:
-                p[x] = ((self.active[-1], ONE),)
-        for a, b in zip(self.active, self.active[1:]):
-            length = b-a
-            w = [1 - (s/self.M)**2 for s in self.sig[a:b]]
-            assert min(w) > 0 and sum(w) >= Q(127*length, 128)
-            num = [w[e-a]*theta(e, a, length) for e in range(a,b)]
-            norm = sum(num)
-            assert norm >= Q(length, 2)
-            cum = ZERO
-            for x in range(a,b+1):
-                right = cum/norm
-                p[x] = tuple((i,t) for i,t in [(a, 1-right), (b,right)] if t)
-                if x-a <= 8*(b-x):
-                    assert 1-right >= Q(1, 16)
-                if b-x <= 8*(x-a):
-                    assert right >= Q(1, 16)
-                if x < b:
-                    cum += num[x-a]
-        return p
-
-    def check(self, f):
-        s = slopes(self.g)
-        assert max(map(abs, s)) < self.M
-        for x in self.grid:
-            D = min(abs(x-i) for i in self.active)
-            assert self.move[x] <= 10**6*D
-            assert 112*self.pay[x] >= 5*GRID_K*D
-            assert self.g[x] >= f[x]
-            assert abs(self.g[x]-value(self.probs[x], self.g)) <= (GRID_K+1)*self.move[x]
-            assert self.g[x] - value(self.probs[x], f) >= self.pay[x] - self.move[x]
-        for a,b in zip(self.active, self.active[1:]):
-            assert abs((self.g[b]-f[b])-(self.g[a]-f[a])) <= GRID_K*(b-a)
-            v = [(s[e]-self.sig[e])/(1-(self.sig[e]/self.M)**2) for e in range(a,b)]
-            assert tv(v) <= GRID_B
-            assert abs(sum(u*z for u,z in zip(self.sig[a:b],v))) <= 12*GRID_B**2*(b-a)
-            assert sum(u*u for u in s[a:b]) <= 2*(1+(b-a).bit_length()*GRID_A)*(b-a)
-
-    def run(self, inc):
-        # Every active slack is incremented by inc[i] over the run.
-        assert set(inc) <= set(self.active) and min(inc.values()) >= 0
-        n = max(1, 2*max(inc.values()))
-        assert isinstance(n, int)
-        d = [Q(inc.get(i,0),n) for i in self.grid]
-        assert max(map(abs, slopes(d))) <= Q(1,2)
-        for a,b in zip(self.active, self.active[1:]):
-            u = self.g[a]-self.g[b]
-            assert abs(u) < GRID_K*(b-a)
-            assert abs(u + n*(d[a]-d[b])) <= GRID_K*(b-a)
-        for x, p in enumerate(self.probs):
-            v = value(p,d)
-            self.pay[x] += n*v
-            self.g[x] += (n-1)*v
-        old_h = {a:self.g[a]+d[a] for a in self.active}
-        while True:
-            target = next((a if old_h[a]>old_h[b] else b
-                           for a,b in zip(self.active, self.active[1:])
-                           if abs(old_h[a]-old_h[b]) == GRID_K*(b-a)), None)
-            if target is None:
-                break
-            ix = self.active.index(target)
-            if 0 < ix < len(self.active)-1:
-                a,b = self.active[ix-1], self.active[ix+1]
-                for i,j in ((a,target),(target,b)):
-                    if (j-i).bit_length() < (b-a).bit_length():
-                        self.sig[i:j] = slopes(self.g[i:j+1])
-            self.active.remove(target)
-            self.deletions += 1
-            new = self.kernels()
-            for x in self.grid:
-                self.move[x] += dist(self.probs[x],new[x])
-            self.probs = new
-            self.check([-v for v in d])
-        g0 = self.g[:]
-        jump = [value(p,d) for p in self.probs]
-        for sign in [-1,1]:
-            self.g = [a+sign*b for a,b in zip(g0,jump)]
-            self.check([(sign-1)*z for z in d])
-        self.cycles += n
-
-    def drop(self,x):
-        delta = min(abs(x-y) for y in self.active if y != x)
-        assert self.g[x] == 0
-        self.run({x:GRID_K*delta})
-
-
-def lifting():
-    branches = drops = cycles = 0
-    def record(lift):
-        nonlocal branches, drops, cycles
-        branches += 1
-        drops += lift.deletions
-        cycles += lift.cycles
-    for perm in permutations(range(5)):
-        lift = MartingaleLift(4)
-        for x in perm[:-1]:
-            lift.drop(x)
-        record(lift)
-    rng = Random(710)
-    for m in [9, 12]:
-        orders = [list(range(1,m)), sorted(range(1,m), key=lambda i:i & -i)]
-        rnd = list(range(1,m))
-        rng.shuffle(rnd)
-        orders.append(rnd)
-        for order in orders:
-            lift = MartingaleLift(m)
-            for x in order:
-                lift.drop(x)
-            lift.drop(m)
-            record(lift)
-    # Adjacent ties, sweeping each slope direction under the same tie rule.
-    for m in [7, 18, 32]:
-        for sign in [1,-1]:
-            lift = MartingaleLift(m)
-            lift.run({i:GRID_K*(i if sign>0 else m-i) for i in lift.grid})
-            assert len(lift.active)==1
-            record(lift)
-    # Move the left endpoint far from x=12, then give it an unpaid
-    # increment while the right endpoint is still close. Use both orderings.
-    for flip in [False,True]:
-        lift = MartingaleLift(24)
-        pos = lambda i: 24-i if flip else i
-        lift.run({pos(i):GRID_K*min(i,13-i) for i in range(1,13)})
-        assert sorted(lift.active)==sorted([pos(0)]+[pos(i) for i in range(13,25)])
-        lift.run({pos(0):5*GRID_K,pos(13):GRID_K//4})
-        lift.run({pos(13):GRID_K-GRID_K//4})
-        lift.run({pos(i):GRID_K*(24-i) for i in range(14,24)})
-        assert sorted(lift.active) == [0,24]
-        record(lift)
-    print("Lifting histories, deletions, compressed cycles passed", branches, drops, cycles)
 
 
 def deletion_and_rounding():
@@ -318,7 +85,7 @@ def lower():
             return sum(min(Q(abs(r-s),2)+best(free[:j]+free[j+1:])
                            for j,s in enumerate(free)) for r in law) / len(law)
         online = best(servers)
-        opt = ZERO
+        opt = energy = ZERO
         for x in range(2*n):
             # Exact Poisson-binomial distribution of the count across this cut.
             probs = [ONE]
@@ -327,134 +94,185 @@ def lower():
                 probs = [(1-p)*a+p*b for a,b in zip(probs+[ZERO],[ZERO]+probs)]
             left = sum(s<=x for s in servers)
             opt += sum(abs(i-left)*v for i,v in enumerate(probs))/2
+            energy += sum((i-left)**2*v for i,v in enumerate(probs))/2
+        bias = Q(sum(i*i for i in range(n)),n**3)
+        variance = sum((1-Q(1,4**j))/6 for j in range(1,k+1))
+        assert energy/n == bias+variance < Q(k+2,6)
+        assert opt**2 <= n*energy
+        if k >= 2:
+            assert 8*online >= (k+2)*n
         if k <= 3:
             total = count = 0
             for rs in product(*rounds):
                 total += sum(abs(x-y) for x,y in zip(servers,sorted(rs)))
                 count += 1
             assert opt == Q(total,2*count)
-        assert online >= opt > 0 and 12*online >= k*n
-        assert max(ZERO,opt/n-1)**2 * 4 <= k
+        assert online >= opt > 0
         print("Servers, optimal online expectation, offline expectation",n-1,online,opt)
 
 
-def early_padding_example():
-    """All eight possible last dyadic requests, with six early padding uses."""
-    n, N = 13, 8
-    original = list(range(1, N))
-    padding = [2*N] * (n - len(original))
-    for L in (2, 4):
-        for _ in range(0, N, L):
-            # The choice ignores the draw, so this is the same on every history.
-            used = padding.pop()
-            assert used == 16
-    assert not padding and len(original) == 7
-    qj = n - (N-1)
-    assert len(original) == 2*N//N - 1 + qj
-    assert 1 + len(original) == 8 > 3
-    costs = []
-    for i in range(N):
-        r = Q(2*i+1, 2)
-        chosen = min(original, key=lambda s: abs(r-s))
-        costs.append(abs(r-chosen))
-        remaining = [s for s in original if s != chosen]
-        assert len(remaining) == qj
-        assert all(2*N-s >= N+1 for s in remaining)
-    assert costs == [Q(1, 2)] * N
-    mean = sum(costs)/N
-    assert mean == Q(1, 2) < Q(N, 12) == Q(2, 3)
-    assert mean >= Q(N*N, 4*N*(3+qj)) >= Q(N, 12) - Q(N*qj, 36)
-    print("Early padding n=13, N=8: final dyadic mean", mean,
-          "< unadjusted", Q(N, 12), "on all eight draws")
-
-
-def padded_lower(max_k=12):
-    """Exact Section 9 bounds, sharing identical cases between server counts."""
-    cases = sizes = totals = 0
-    for k in range(1, max_k+1):
+def round_costs():
+    # Direct nearest distances for every possible frozen pool on small cores.
+    for k in range(2,5):
         N = 1 << k
-        lengths = [1 << j for j in range(1, k+1)]
-        assert sum(lengths) == 2*N-2
-        # For fixed N, the only effect of n is the cap n-(N-1) on q_j
-        # and q. Check the union of all feasible counts once per N.
-        previous = 0
-        for L in lengths:
-            intervals = N//L
-            assert previous == N - 2*intervals
-            for qj in range(previous+1):
-                left = (N-1) - (previous-qj)
-                assert left == 2*intervals-1+qj
-                pieces = intervals+left
-                assert pieces == 3*intervals-1+qj
-                frozen = Q(N*N, 4*L*pieces)
-                relaxed = Q(N*N, 4*L*(3*intervals+qj))
-                x = Q(L*qj, 3*N)
-                assert frozen >= relaxed == Q(N, 12)/(1+x)
-                assert relaxed >= Q(N, 12)*(1-x) == Q(N, 12)-Q(L*qj, 36)
-                cases += 1
-            previous += intervals
-        assert previous == N-1
-
-        # After taking expectations one may sum the linear deficits.
-        # At fixed final q the earliest possible uses maximize every q_j
-        # simultaneously. Check this envelope and the coarser bound using q.
-        base = Q(k*N, 12)
-        worst = []
-        for q in range(N):
-            spent = loss36 = 0
-            for L in lengths:
-                assert spent == min(q, N-2*N//L)
-                loss36 += L*spent
-                spent += min(q-spent, N//L)
-            assert spent == q
-            deficit = Q(loss36, 36)
-            coarse = Q((N-1)*q, 18)
-            assert deficit <= Q(sum(lengths)*q, 36) == coarse
-            cheapest_crossing = 2*N-(N-1)
-            assert cheapest_crossing == N+1
-            assert coarse <= cheapest_crossing*q
-            certified = base-coarse+cheapest_crossing*q
-            worst.append(min(worst[-1], certified) if worst else certified)
-            totals += 1
-
-        for n in range(max(2, N-1), 2*N-1):
-            assert (n+1).bit_length()-1 == k
-            extras = n-(N-1)
-            assert 0 <= extras <= N-1
-            # worst[extras] minimizes the certified bound over all q <= extras.
-            assert worst[extras] >= base
-            for q in range(extras+1):
-                free_originals = (N-1) - (previous-q)
-                free_extras = extras-q
-                assert n-previous-free_extras == free_originals == q
-            # 18*base >= sqrt(k)*N*(1+sqrt(k)/2), without floating point.
-            residual = 18*base - Q(N*k, 2)
-            assert residual >= 0 and residual**2 >= k*N*N
-            sizes += 1
-    assert sizes == (1 << (max_k+1))-3
-    print("Padding sizes 2 through", (1 << (max_k+1))-2,
-          "round/count inequalities", cases, "final counts", totals)
+        for j in range(1,k+1):
+            L = 1 << j
+            for free in combinations(range(1,N),2*N//L-1):
+                frozen = Q(sum(min(abs(x-2*i) for i in free)
+                               for x in range(1,2*N,2)),2*L)
+                extra = [0,*free,N]
+                pieces = [b-a for a,b in pairs(extra)]
+                by_gaps = Q(sum(d*d+d%2 for d in pieces),4*L)
+                assert frozen >= by_gaps >= Q(N,8)
+                if j in (1,k):
+                    assert frozen >= Q(N,4)
+                stats['frozen pools'] += 1
+    for j in range(1,15):
+        L = 1 << j
+        assert Q(sum(t*(L-t) for t in range(L)), L**3) == (1-Q(1,L*L))/6
+    for a in range(2,8191):
+        k = (a+1).bit_length()-1
+        N = 1 << k
+        assert 0 <= a-(N-1) <= N-1
+        assert Q(6*(k+2),64) > Q(k,18**2)
 
 
-def extreme_slopes():
-    # Verify the rational parts of the grid barrier estimate even arbitrarily near the singularity.
-    # The logarithm and Taylor integration remain analytical.
-    tests = 0
-    for m in [1, 2, 3, 128, 10**10]:
-        M = grid_bound(m)
-        for den in [1, 2, 13, 10**40, 10**120]:
-            for sign,u,t in product([-1,1], [-GRID_B,-1,0,1,GRID_B], [ZERO,Q(1,7),Q(1,2),ONE]):
-                s = sign*M*(1-Q(1,den))
-                w = 1-(s/M)**2
-                z = s+t*w*u
-                wz = 1-(z/M)**2
-                assert abs(z)<M and wz>=w/2
-                assert (1+(z/M)**2)*w*w <= 8*wz*wz
-                tests += 1
-    print("Rational barrier tests passed",tests)
+def padding():
+    # Cancel a prefix on the two sides of every cut. Compare with the
+    # expectation obtained from the full multiset, including duplicate sites.
+    for a in range(2,8):
+        N = 1 << ((a+1).bit_length()-1)
+        for capacities in product((1,2,3),repeat=a):
+            original = [s for s,q in enumerate(capacities,1) for _ in range(q)]
+            surplus = [s for s,q in enumerate(capacities,1)
+                       for _ in range(q-(s<N))]
+            assert len(original)-len(surplus)==N-1
+            for u in range(2*N):
+                x = F(u,2)
+                before = sum(s<=x for s in original)
+                removed = sum(s<=x for s in surplus)
+                retained = before-removed
+                assert retained == u//2
+                mean = F((u+1)//2*(N-1),N)+removed-before
+                assert mean == (1-F(u//2+1,N) if u%2 else -F(u//2,N))
+                stats['padded cuts'] += 1
+            if capacities==(2,1,1):
+                cut = F(5,4)
+                assert sum(s<=cut for s in original) == 2
+                assert sum(s<=cut for s in surplus) == 1
 
 
-def cap_game(D=16):
+def test_exchanged_laws():
+    # Compute the discrete laws directly on the left endpoints of the gaps.
+    def check(gaps,solve=True):
+        X = [0]
+        for d in gaps:
+            X.append(X[-1]+d)
+        L, m = X[-1], len(gaps)
+        nodes = []
+        charged = Counter()
+
+        def split(i,j):
+            if i+1==j:
+                return
+            h = min(range(i+1,j),key=lambda k:abs(2*X[k]-X[i]-X[j]))
+            l,r = X[h]-X[i],X[j]-X[h]
+            D = l+r
+            balanced = 4*min(l,r)>=D
+            if not balanced:
+                wide = [b for b in range(i,j) if 2*gaps[b]>D]
+                assert len(wide)==1 and h in (wide[0],wide[0]+1)
+                charged[wide[0]] += 1
+            law = [ZERO]*m
+            for e in range(i,j):
+                law[e] = Q(gaps[e]*r,D*l) if e<h else Q(gaps[e]*l,D*r)
+            assert sum(law)==1
+            nodes.append((D,i,j,balanced,law))
+            split(i,h)
+            split(h,j)
+        split(0,m)
+        assert max(charged.values(),default=0)<=2
+        nodes.sort()
+        assert len(nodes)==m-1
+        A = sum(d for d,*_ in nodes)
+        B = sum(d for d,i,j,b,_ in nodes if b)
+        assert B>=A-4*L
+        totals = list(map(sum,zip(*(row[-1] for row in nodes))))
+        assert totals == [1-Q(g,L) for g in gaps]
+        rounding = dot(totals,gaps)/2
+        assert rounding <= Q(L,2)
+        # Compute the entire count distribution independently on each cut.
+        opt = energy = ZERO
+        for e,g in enumerate(gaps):
+            law = [ONE]
+            for *_,probs in nodes:
+                p = sum(probs[:e+1])
+                law = [(1-p)*a+p*b for a,b in zip(law+[ZERO],[ZERO]+law)]
+            assert sum((j-e)*v for j,v in enumerate(law)) == 1-Q(X[e+1],L)
+            opt += g*sum(abs(j-e)*v for j,v in enumerate(law))
+            energy += g*sum((j-e)**2*v for j,v in enumerate(law))
+        assert opt**2 <= L*energy <= L*(L+Q(A,4))
+        # Check the lower estimate for every remaining pool on small inputs.
+        w = Q(L)
+        wt = lower = ZERO
+        while w >= nodes[0][0]:
+            R = sum(d>3*w/4 for d,*_ in nodes)
+            wt += w*R
+            bucket = [item for item in nodes if 3*w/4<item[0]<=w]
+            b = sum(d for d,i,j,bal,_ in bucket if bal)
+            if b:
+                counts = Counter()
+                for d,i,j,bal,probs in bucket:
+                    if bal:
+                        for e in range(i,j):
+                            counts[e] += 1
+                            assert 3*w*probs[e] >= gaps[e]
+                assert max(counts.values())==1
+                mass = list(map(sum,zip(*(u[-1] for u in bucket))))
+                err = dot(mass,gaps)/2
+                charge = b*b/(12*w*R)
+                lower += charge
+                if solve:
+                    for free in combinations(X[1:-1],R):
+                        dist = [min(abs(x-s) for s in free) for x in X]
+                        assert dot(mass,dist)+err >= charge
+                        stats['nonuniform frozen pools'] += 1
+            w *= Q(3,4)
+        assert wt<=Q(16*A,3)
+        assert lower >= Q(B*B,64*A)
+        assert lower-rounding >= Q(A-40*L,64)
+        if solve:
+            # Bellman optimum for a policy that knows the entire input law.
+            @lru_cache(None)
+            def best(free):
+                if not free:
+                    return ZERO
+                law = nodes[len(nodes)-len(free)][-1]
+                return sum(p*min(abs(x-s)+best(free[:i]+free[i+1:])
+                                 for i,s in enumerate(free)) for x,p in zip(X,law) if p)
+            online = best(tuple(X[1:-1]))
+            assert online>=max(opt,lower-rounding)
+            stats['nonuniform distributional optima'] += 1
+            if m<=4:
+                total = ZERO
+                for draws in product(*(tuple((x,p) for x,p in zip(X,n[-1]) if p)
+                                        for n in nodes)):
+                    weight = ONE
+                    for _,p in draws:
+                        weight *= p
+                    total += weight*sum(abs(x-y) for x,y in
+                                        zip(sorted(x for x,_ in draws),X[1:-1]))
+                assert total==opt
+    for m in range(2,6):
+        for gaps in product((1,3,13),repeat=m):
+            check(gaps)
+    for gaps in [(1,)*32, tuple(3**i for i in range(20)), (1,2,10**30,2,1,2,1)]:
+        check(gaps,False)
+    assert 1024-40>=Q(96,100)*1024 and Q(1,1024)+Q(1,4)<Q(51,100)**2
+    assert Q(96,64*51)==Q(1,34)
+
+
+def cap_game(budget=8,D=16):
     # A finite two-sided model for the grid drift estimate. Distances and capped
     # values are integral in [0,D]. Compare all one-unit drift moves and
     # arbitrary single-side deletion jumps preserving the capped minimum.
@@ -475,9 +293,9 @@ def cap_game(D=16):
                     if c is None:
                         continue
                     if min(p,q)==D:
-                        assert 7*c >= 5*D
-                    add(l,r,p+1,q,c+(l<=8*r))
-                    add(l,r,p,q+1,c+(r<=8*l))
+                        assert (budget-1)*c >= (budget-3)*D
+                    add(l,r,p+1,q,c+(l<=budget*r))
+                    add(l,r,p,q+1,c+(r<=budget*l))
                     for a in range(l+1,D+1):
                         for t in range(max(p,a),min(D,p+2*(a-l))+1):
                             if min(t,q)==min(p,q):
@@ -491,14 +309,14 @@ def cap_game(D=16):
 
 
 def test_martingales_and_lower_bound():
-    grid_constants()
-    extreme_slopes()
-    cap_game()
-    lifting()
+    for b in (8,6,5,4):
+        cap_game(b)
+    check_martingale()
     deletion_and_rounding()
     lower()
-    early_padding_example()
-    padded_lower()
+    round_costs()
+    padding()
+    test_exchanged_laws()
 
 
 # Sparse affine lift and the online selector.
@@ -515,8 +333,19 @@ def pow2(x):
     return 1 << logceil(x)
 
 
-def bound(n):
-    return k * max(12288, 80 * (1 + isqrt(2 * logceil(n) + 24)))
+def rate(j):
+    # For integral j >= 0, ceil(sqrt(1+j)) = 1+floor(sqrt(j)).
+    return k * max(12288, 64 * (1 + isqrt(j)))
+
+
+def choose(n,a):
+    assert 1 <= a <= n
+    if a==1:
+        return 'small'
+    U = F(5,4)*(4*(2*logceil(n)+25)*F(129,128)+F(1,128))
+    V = F(5,4)*((rate(logceil(a))+4)*F(129,128)+F(2,128))
+    values = [2*n-1,U,V]
+    return ('small','tree','affine')[values.index(min(values))]
 
 
 def dot(x, y):
@@ -563,10 +392,10 @@ def W(X, a, b):
 
 def constants():
     assert lam**23 > 2 and (1-F(1,1024))**23 >= F(1,2)
-    assert F(8*23,6400)+F(1,4096) < tau
+    assert F(11*23,2*64**2)+F(1,4096) < tau
     u = F(228,100)
     assert 2*lam/c < u
-    assert 2*u/12288 + F(1,4096*bound(2)) < F(1,2048)
+    assert 2*u/12288 + F(1,4096*rate(0)) < F(1,2048)
     assert 2*u/12288 + (u/12288)**2 < F(1,1024)
     assert sum(F(7,2)**j / factorial(j) for j in range(12)) > 30
     assert 2*(1+lam/c*(F(7,2)+2+F(33*32,2048))) < 16
@@ -579,16 +408,31 @@ def constants():
     assert F(501,2000)*(4*u/12288+(u/12288)**2) < F(1,1000)
     assert F(501,500) < F(101,100)
     assert F(101,100)*tau + F(1,1000) + F(1,8192) < F(4,100)
-    assert (1+2*tau)**2/(2*c)+(34*tau+F(1,256))*u+F(4,100)*u*u < 4
-    H = 2**24
-    for h in (6,H):
-        x = F(101,10)*h+127
-        assert F(5,4)*(4*(2*h+25)*F(129,128)+F(1,128)) < x
-        for a,b,C in [(1,2,42000),(7,8,84),(9,10,64)]:
+    assert (1+36*tau+F(1,256))**2/(4*(c/2-F(4,100))) < F(11,4)
+    H = 2**22
+    for h in (*range(1,7),H):
+        x = (2*(1<<h)-1 if h<=5 else
+             F(5,4)*(4*(2*h+25)*F(129,128)+F(1,128)))
+        for a,b,C in [(1,2,20651),(7,8,68),(9,10,47)]:
             assert x**b <= C**b*h**a
-    assert (F(1415,1000)-F(1,4096))**2 > 2+F(25,H)
-    assert F(5,4)*(F(9,8)*20480*F(1415,1000)*F(129,128)+1) < 42000
-    assert 42000**8 <= 84**8 * H**3 and 42000**5 <= 64**5 * H**2
+    assert (F(2001,2000)-F(1,2048))**2 > 1+F(1,H)
+    assert 12288**2 < 64**2*H
+    assert F(5,4)*((16384*F(2001,2000)+F(4,2048))*F(129,128)+F(2,128*2048)) < 20651
+    assert 20651**8 <= 68**8*H**3 and 20651**5 <= 47**5*H**2
+    assert 20651**2 < 100*2*H
+    assert F(5,4)*(4*(4*H+25)*F(129,128)+F(1,128)) < 85000000
+    assert F(5,4)*((256*12288+4)*F(129,128)+F(2,128)) < 4000000
+    assert 3**23 < 2**45
+    assert rate(192**2-1) == k*12288 < rate(192**2)
+    assert choose(1<<H,1<<H)=='tree'
+    assert choose(1<<H,2)=='affine'
+    assert choose(1<<(2*H),1<<(2*H))=='affine'
+    assert choose(10**5,1)=='small'
+    assert choose(98,98)=='small' and choose(99,99)=='tree'
+    for n in (2,3,32,33,100,2**150+1):
+        m = (1<<24)*n*n
+        assert 2*logceil(m)+5 <= 4*logceil(n)+53
+        assert logceil(16*pow2(64*n*n*m)) <= 4*logceil(n)+34
     for d in range(2,51):
         for z in (F(-j,50) for j in range(51)):
             assert ((d+1)*z+1)**2 + (d*d-1)*(1-z*z) <= d*d
@@ -606,10 +450,70 @@ def level(L):
 levels = [1]
 
 
+def site_depth(X):
+    acc = [0]
+    for x,y in pairs(X):
+        acc.append(acc[-1]+(y-x)*level(y-x))
+    depth = 0
+    for i in range(len(X)):
+        for j in range(i+1,len(X)):
+            length = X[j]-X[i]
+            depth = max(depth,(length*level(length)-acc[j]+acc[i])//(23*length))
+    return depth
+
+
+def check_mergers():
+    # Independent dynamic program over all adjacent binary merger trees.
+    # A new charge is made exactly when neither child keeps the parent level.
+    def check(X):
+        depth = site_depth(X)
+        assert 0 <= depth <= logceil(len(X))
+        total = {}
+        maximum = 0
+        for width in range(1,len(X)):
+            for i in range(len(X)-width):
+                j = i+width
+                L = X[j]-X[i]
+                allowance = sum((X[t+1]-X[t])*(level(L)-level(X[t+1]-X[t]))
+                                for t in range(i,j))
+                maximum = max(maximum,allowance//(23*L))
+                value = L if width==1 else 0
+                for h in range(i+1,j):
+                    prior = total[i,h]+total[h,j]
+                    fresh = level(L)>level(max(X[h]-X[i],X[j]-X[h]))
+                    if fresh:
+                        assert prior <= allowance
+                    value = max(value,prior+fresh*L)
+                    stats['interval splits'] += 1
+                assert value <= allowance+L
+                total[i,j] = value
+        assert maximum == depth
+        stats['ordered grids'] += 1
+    for w in range(7):
+        for gaps in product((1,2,5,33),repeat=w):
+            X = [0]
+            for d in gaps:
+                X.append(X[-1]+d)
+            check(X)
+    for n in (8,16,32):
+        check(list(range(n+1)))
+        check([2**j for j in range(n+1)])
+    # Check the entropy comparison before taking logarithms. True endpoints
+    # vary independently in their unit cells, including half-open boundaries.
+    for length in (4,5,7,13):
+        for middle in range(2,length-1):
+            for l,b,r in product(range(9),repeat=3):
+                D = 9*length+r-l
+                d = 9*middle+b-l
+                assert 3*d*length >= middle*D
+                assert 3*(D-d)*length >= (length-middle)*D
+                stats['rounded proportions'] += 1
+
+
 class Lift:
     """At each site P is a sparse tuple of (index, probability) pairs."""
     def __init__(self, X, n, m):
-        self.X, self.M = X, bound(n)
+        self.X, self.M = X, rate(site_depth(X))
         self.J = pow2(4096*m*self.M)
         self.active = list(range(len(X)))
         self.b = [Z]*len(X)
@@ -728,6 +632,30 @@ class Lift:
         stats['all-price state checks'] += 1
 
 
+def check_martingale():
+    # Use a common post-drift state for two children. A persistent branch
+    # has price zero and a sibling with a negative unit spike. The mean is
+    # a half spike. The middle row must change after 510 continuations.
+    X = [0,1,2,3]
+    L = Lift(X,4,3)
+    high = [Z]*4
+    sibling = [Z,-O,Z,Z]
+    for j in range(2*K+3):
+        current = L.value(high)
+        L.drift(high, [t/2 for t in sibling])
+        a,b = L.value(high),L.value(sibling)
+        assert [x+y for x,y in zip(a,b)] == [2*t for t in current]
+        assert (1 in L.active) == (j+1 < 2*K)
+        L.check_all_prices()
+    # A nonconstant root and unequal transition weights.
+    L = Lift([0,3,9],3,9)
+    u,v = [O,Z,-O],[Z,-O,O]
+    f = [(2*x+y)/3 for x,y in zip(u,v)]
+    F0 = [t+1 for t in f]
+    L.drift(F0,f)
+    assert [2*x+y for x,y in zip(L.value(u),L.value(v))] == [3*t for t in F0]
+
+
 def test_lifts():
     gen = Random(271828)
     def one(X, order):
@@ -791,6 +719,47 @@ def thin(H, rho):
             for b in range(i+1,d):
                 work[j][b] -= t*work[i][b]
     return None
+
+
+def reciprocal_root(D,tol):
+    """Shared rational iteration in the work proof. No square-root primitive."""
+    assert D > 0 and tol > 0
+    # Binary powers bracket the right scale; scan their exponents backwards.
+    powers = [F(2)]
+    if D <= 1:
+        while D*powers[-1]**2 <= 1:
+            powers.append(powers[-1]**2)
+        y = O
+        for power in reversed(powers):
+            if D*(y*power)**2 <= 1:
+                y *= power
+    else:
+        while D > powers[-1]**2:
+            powers.append(powers[-1]**2)
+        y = O
+        for power in reversed(powers):
+            if D*(y/power)**2 > 1:
+                y /= power
+        y /= 2
+    assert F(1,4) < D*y*y <= 1
+    y0 = y
+    while 2*y0*(1-D*y*y) > tol:
+        y = y*(3-D*y*y)/2
+    assert D*y*y <= 1 <= D*(y+tol)**2
+    return y
+
+
+def test_roots():
+    for j in (-83,-10,-1,0,1,10,88):
+        for a in (F(1),F(17,23),F(49,16)):
+            reciprocal_root(a*F(2)**j,F(1,2**31))
+    for D,hv,d in [(F(11,7),[O,-2*O],2),(F(2,17),[Z,-O,O],3)]:
+        e = F(1,2**45)
+        y = reciprocal_root(D,e*(d+1)/(2*max(O,*map(abs,hv))))
+        for t in hv:
+            step = t*y/(d+1)
+            approx = e*((step/e+F(1,2))//1)
+            assert abs(approx-step) <= e/2
 
 
 def step_cut(center,H,v,it):
@@ -911,8 +880,23 @@ def compress(columns):
     return out
 
 
+def interpolation(X,r):
+    """Linear interpolation on server sites, constant off their hull."""
+    j = bisect_right(X,r)
+    w = [Z]*len(X)
+    if j == 0 or j == len(X):
+        w[0 if not j else -1] = O
+    else:
+        w[j] = F(r-X[j-1], X[j]-X[j-1])
+        w[j-1] = 1-w[j]
+    assert sum(w)==1 and min(w)>=0
+    assert cost(X,w,r)<=2*min(abs(r-x) for x in X)
+    return w
+
+
 def threshold(A, X, r, f):
-    keys = [abs(x-X[r])+a for x,a in zip(X,f)]
+    # r is a coordinate, not an index.
+    keys = [abs(x-r)+a for x,a in zip(X,f)]
     left = O
     remaining = A[:]
     for i in sorted(range(len(A)),key=keys.__getitem__):
@@ -923,20 +907,34 @@ def threshold(A, X, r, f):
             t = keys[i]
             break
     assert not left
-    high = [max(a,t-abs(x-X[r])) for x,a in zip(X,f)]
-    price_paid = cost(X,sub(A,remaining),X[r])
-    assert dot(remaining,f)-price_paid == dot(A,high)-high[r]
+    high = [max(a,t-abs(x-r)) for x,a in zip(X,f)]
+    price_paid = cost(X,sub(A,remaining),r)
+    assert dot(remaining,f)-price_paid == dot(A,high)-t
+    w = interpolation(X,r)
+    assert dot(w,high) >= t-cost(X,w,r)
     return remaining,price_paid,high
 
 
 class AffineGrid:
-    def __init__(self,X,S,n,m):
+    def __init__(self,X,S,n,m,initial=()):
+        assert 0 < sum(S) <= n and 0 <= X[0] <= X[-1] <= m
         self.X,self.n,self.m = X,n,m
         self.Q = pow2(64*n*n*m)
         self.A = list(map(F,S))
         self.mu = [-x for x in self.A]
         self.C,self.time = Z,0
         self.support = [(O,Lift(X,n,m))]
+        for r,i in initial:
+            assert self.A[i] >= 1 and 0 <= r <= m
+            self.A[i] -= 1
+            self.mu = [a+b for a,b in zip(self.mu,interpolation(X,r))]
+            self.C += abs(r-X[i])
+            self.time += 1
+        self.t0,self.D0,self.error = self.time,self.C,Z
+        self.check()
+
+    def target(self):
+        return self.C-2*self.D0-self.error-F(self.time-self.t0,self.n)
 
     def check(self):
         v = [Z]*len(self.X)
@@ -944,14 +942,21 @@ class AffineGrid:
             L.check_all_prices()
             v = [b+y*t for b,t in zip(v,L.functional(self.mu))]
         a = [x+y for x,y in zip(v[1:],coefs(self.X,self.A))]
-        assert v[0]-sum(map(abs,a)) >= self.C-F(self.time,self.n)
-        stats['whole-cube prefix certificates'] += 1
+        assert sum(self.mu)+sum(self.A)==0
+        assert v[0]-sum(map(abs,a)) >= self.target()
 
     def arrive(self,r,observe_price=None):
+        """Site-index interface for requests in X."""
+        return self.arrive_at(self.X[r],observe_price)
+
+    def arrive_at(self,r,observe_price=None):
+        """Grid-coordinate interface, including requests outside the site hull."""
         X,A,mu,n,Q = self.X,self.A,self.mu,self.n,self.Q
+        assert 0 <= r <= self.m and sum(A) >= 1
         R = n*self.m
-        post = mu[:]
-        post[r] += 1
+        eta = interpolation(X,r)
+        err = cost(X,eta,r)
+        post = [a+b for a,b in zip(mu,eta)]
         old = [(L.functional(mu),L) for _,L in self.support]
 
         def respond(x):
@@ -966,7 +971,7 @@ class AffineGrid:
             new.drift(high,f)
             v = new.functional(post)
             a = [t+s for t,s in zip(v[1:],coefs(X,remaining))]
-            assert v[0]-payment+dot(a,x) >= self.C-F(self.time,n)-F(R,Q)
+            assert v[0]-payment+dot(a,x) >= self.target()-err-F(R,Q)
             stats['price responses'] += 1
             return v[0]-payment,a,(remaining,new,v)
 
@@ -988,7 +993,8 @@ class AffineGrid:
         y = sub(A,self.A)
         assert sum(y)==1 and min(y)>=0 and min(self.A)>=0
         assert all((Q*t) % 1 == 0 for t in self.A)
-        self.C += cost(X,y,X[r])
+        self.C += cost(X,y,r)
+        self.error += err
         self.time += 1
         self.mu = post
         self.check()
@@ -1035,7 +1041,7 @@ def test_oracle():
             continue
         for r,slopes in itertools.product(range(3),itertools.product((-1,Z,1),repeat=2)):
             X = [0,2,7]
-            threshold(list(A),X,r,price(X,slopes))
+            threshold(list(A),X,X[r],price(X,slopes))
             stats['threshold identities'] += 1
     rng = Random(819)
     for _ in range(20):
@@ -1044,6 +1050,35 @@ def test_oracle():
         assert len(compress(cols)) <= 5
         stats['compression trials'] += 1
 
+
+
+def test_restarts():
+    # An initial injection need not be optimal on the rounded grid.
+    for X,S,m,start,suffix in [
+            ([2],[3],5,[(5,0)],[0,2]),
+            ([1,4],[1,2],6,[(2,1)],[5,0]),
+            ([1,4,9],[2,1,1],11,[(5,0),(0,1)],[3,11]),
+            ([0,4,7],[1,2,1],8,[(0,0)],[2,5,8])]:
+        supply = [x for x,cnt in zip(X,S) for _ in range(cnt)]
+        grid = AffineGrid(X,S,len(supply),m,start)
+        rs = [r for r,_ in start]
+        for r in suffix:
+            rs.append(r)
+            grid.arrive_at(r)
+            compare = min(sum(abs(a-b) for a,b in zip(rs,order))
+                          for order in permutations(supply,len(rs)))
+            assert grid.C <= (rate(site_depth(X))+2)*compare+2*grid.D0+1
+            stats['restarted prefix checks'] += 1
+    for X in ([1],[1,4],[0,3,7],[1,4,7,10]):
+        for r in range(12):
+            eta = interpolation(X,r)
+            for v in product((-1,1),repeat=len(X)-1):
+                u = price(X,v)
+                assert all(abs(dot(eta,u)-t)<=abs(r-i) for i,t in zip(X,u))
+                for A in product((Z,F(1,2),O),repeat=len(X)):
+                    if sum(A)>=1:
+                        threshold(list(A),X,r,u)
+                        stats['off-site and on-site raises'] += 1
 
 
 def test_actual_deletion():
@@ -1115,16 +1150,33 @@ class TreeGrid:
         return used
 
 
-def injection(S,R):
-    # Minimum injection DP for sorted S. The request list may be unsorted.
+def injection(S,R,plan=False):
+    """Sorted servers. Optionally return the label assigned to each request."""
     old = [Z]*(len(S)+1)
-    for t,r in enumerate(sorted(R),1):
+    choices = []
+    order = sorted(range(len(R)),key=R.__getitem__)
+    for t,j in enumerate(order,1):
         new = [None]*t
+        take = [False]*(len(S)+1)
         for i in range(t,len(S)+1):
-            z = old[i-1]+abs(S[i-1]-r)
-            new.append(z if i==t else min(new[-1],z))
+            z = old[i-1]+abs(S[i-1]-R[j])
+            take[i] = i==t or z < new[-1]
+            new.append(z if take[i] else new[-1])
+        if plan:
+            choices.append(take)
         old = new
-    return old[-1]
+    if not plan:
+        return old[-1]
+    labels = [None]*len(R)
+    i = len(S)
+    for t in reversed(range(len(R))):
+        while not choices[t][i]:
+            i -= 1
+        i -= 1
+        labels[order[t]] = i
+    assert len(set(labels))==len(R)
+    assert old[-1]==sum(abs(S[i]-r) for i,r in zip(labels,R))
+    return old[-1],labels
 
 
 def average(vectors):
@@ -1132,13 +1184,21 @@ def average(vectors):
 
 
 class Virtual:
-    def __init__(self,S,B,kind,rng):
+    def __init__(self,S,B,kind,shift,past):
         self.B,self.S,self.kind = B,S,kind
         n = len(S)
         m = (1<<24)*n*n
         self.unit = B/((1<<23)*n)
         self.rem,self.paid = [O]*n,Z
         self.groups = []
+        assigned = [None]*n
+        if kind == 'affine':
+            self.paid,labels = injection(S,past,plan=True)
+            for r,i in zip(past,labels):
+                self.rem[i] = Z
+                assigned[i] = r
+            assert self.paid <= B
+            stats['private injections'] += 1
         ends = [0]+[j+1 for j,(x,y) in enumerate(pairs(S)) if y-x>2*B]+[n]
         for lo,hi in pairs(ends):
             a,b = S[lo]-B,S[hi-1]+B
@@ -1146,41 +1206,36 @@ class Virtual:
             assert 0<=min(grid)<=max(grid)<=m
             if kind == 'tree':
                 X = None
-                run = TreeGrid(grid,m,rng.getrandbits(logceil(m)))
-            elif grid[0] == grid[-1]:
-                # A single rounded supply site forces all virtual removals.
-                X,run = None,None
+                run = TreeGrid(grid,m,shift)
             else:
-                X = set(grid)
-                gaps = list(range(1,8))
-                for j in range(logceil(m)+1):
-                    gaps.extend(t<<j for t in range(8,16))
-                for i in set(grid):
-                    for gap in gaps:
-                        for y in (i-gap,i+gap):
-                            if 0<=y<=m:
-                                X.add(y)
-                X = sorted(X)
+                X = sorted(set(grid))
+                index = {x:j for j,x in enumerate(X)}
                 counts = Counter(grid)
-                run = AffineGrid(X,[counts[i] for i in X],n,m)
+                initial = []
+                for i in range(lo,hi):
+                    r = assigned[i]
+                    if r is not None:
+                        assert a<=r<=b
+                        initial.append(((r-a)//self.unit,index[grid[i-lo]]))
+                run = AffineGrid(X,[counts[i] for i in X],n,m,initial)
             self.groups.append((lo,grid,a,b,X,run))
+        if kind == 'tree':
+            for r in past:
+                self.arrive(r)
 
     def arrive(self,r):
         lo,grid,a,b,X,run = next(h for h in self.groups if h[2]<=r<=h[3])
         pos = (r-a)//self.unit
         if self.kind == 'tree':
             use = run.arrive(pos)
-        elif run is None:
-            use = Counter({grid[0]: O})
         else:
-            target = min(range(len(X)),key=lambda j: abs(X[j]-pos))
-            use = Counter(dict(zip(X,run.arrive(target))))
+            use = Counter(dict(zip(X,run.arrive_at(pos))))
         y = [Z]*len(self.S)
         for i,x in enumerate(grid,lo):
             y[i] = min(use[x],self.rem[i])
             self.rem[i] -= y[i]
             use[x] -= y[i]
-        assert sum(y) == 1 and min(y)>=0
+        assert sum(y) == 1 and min(self.rem)>=0
         self.paid += cost(self.S,y,r)
         return y
 
@@ -1228,8 +1283,8 @@ def marked(A,start,U):
 class Matching:
     """A single run. Pass exact positions, then call arrive once per request.
 
-    The optional kind override is for tests. The 'affine' option on a full
-    rounded grid can be extremely slow. Use AffineGrid for tiny direct tests.
+    The optional kind override is for tests. Exact ellipsoid computations
+    can be slow. Use AffineGrid for tiny direct tests.
     """
     def __init__(self,servers,kind=None,rng=None):
         self.n = n = len(servers)
@@ -1238,18 +1293,18 @@ class Matching:
         self.S = [x for x,_ in items]
         self.ids = [i for _,i in items]
         self.R,self.runs,self.used = [],[],set()
-        self.kind = kind or ('small' if n<=32 else
-                             'tree' if logceil(n)<=2**24 else 'affine')
+        self.kind = kind or choose(n,len(set(self.S)))
         self.rng = rng or SystemRandom()
-        self.Q = 16*pow2(64*n*n*((1<<24)*n*n))
-        self.U = F(self.rng.getrandbits(logceil(self.Q)),self.Q)
+        s = logceil((1<<24)*n*n)
+        self.shift = self.rng.getrandbits(s) if self.kind == 'tree' else None
+        self.Q = {'small':1,'tree':16*(1<<(s+1)),
+                  'affine':16*pow2(64*n*n*((1<<24)*n*n))}[self.kind]
+        self.U = F(self.rng.getrandbits(logceil(self.Q)),self.Q) if self.Q>1 else Z
         self.A = [O]*n
         self.frac,self.total,self.expired,self.retired_cost = Z,Z,Z,Z
 
     def make(self,B):
-        run = Virtual(self.S,B,self.kind,self.rng)
-        for x in self.R[:-1]:
-            run.arrive(x)
+        run = Virtual(self.S,B,self.kind,self.shift,self.R[:-1])
         stats['budget creations'] += 1
         return run
 
@@ -1296,7 +1351,7 @@ class Matching:
             self.frac += cost(self.S,y,r)
             if self.runs:
                 assert 16*self.frac <= 2*self.retired_cost + sum(q.paid for q in self.runs)
-                stats['replay cost checks'] += 1
+                stats['budget cost checks'] += 1
         assert i not in self.used
         self.used.add(i)
         self.total += abs(self.S[i]-r)
@@ -1349,7 +1404,7 @@ def test_marks():
 
 def test_runs():
     rng = Random(743)
-    for n in (1,3,8,13,32,33,41):
+    for n in (1,3,8,13,32,33,41,100):
         S = [F(rng.randrange(-n,n),3) for i in range(n)]
         R = [F(rng.randrange(-2*n,2*n),7) for i in range(n)]
         for seq in (R, list(reversed(S))):
@@ -1370,6 +1425,20 @@ def test_runs():
         run.arrive(x)
     assert run.expired>0 and len(run.used)==len(S)
     stats['complete real runs'] += 1
+    # Count every fair bit, including rotations after an exact initial prefix.
+    class Tape(Random):
+        bits = 0
+        def getrandbits(self,n):
+            self.bits += n
+            return super().getrandbits(n)
+    for kind in ('small','tree','affine'):
+        tape = Tape(118)
+        run = Matching([0,0,4,4],kind,tape)
+        for r in [0,1,4,2**19]:
+            run.arrive(r)
+        assert run.total >= injection([0,0,4,4],[0,1,4,2**19])
+        assert tape.bits == {'small':0,'tree':61,'affine':42}[kind]
+        assert tape.bits <= 4*logceil(4)+53
     # Multi-site zero-gradient responses and one forced single-site group.
     # Other tests above cover nonzero gradients without the large sparse grid.
     run = Matching([0,2,10**9],'affine',rng)
@@ -1382,9 +1451,12 @@ def test_runs():
 def main():
     test_martingales_and_lower_bound()
     constants()
+    check_mergers()
+    test_roots()
     test_lifts()
     test_oracle()
     test_actual_deletion()
+    test_restarts()
     test_tree()
     test_marks()
     test_runs()
