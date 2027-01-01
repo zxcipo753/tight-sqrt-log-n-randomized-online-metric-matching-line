@@ -2,7 +2,7 @@
 \usepackage[margin=1in,footskip=30pt]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage[hidelinks,bookmarksnumbered]{hyperref}
-\hypersetup{pdftitle={Polynomial-Time Tight Theta(sqrt(log n))-Competitive Randomized Online Metric Matching on the Real Line},
+\hypersetup{pdftitle={The Optimal Competitive Ratio for Randomized Online Matching on the Line},
   pdfauthor={Qian Peng and Peiwei Wu},
   pdfsubject={Online algorithms and competitive analysis}}
 \newtheorem{theorem}{Theorem}
@@ -24,8 +24,7 @@
 \clubpenalty=10000
 \widowpenalty=10000
 \raggedbottom
-\title{Polynomial-Time Tight $\Theta(\sqrt{\log n})$-Competitive\\
-Randomized Online Metric Matching\\on the Real Line}
+\title{The Optimal Competitive Ratio for\\Randomized Online Matching on the Line}
 \author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.} \and Peiwei Wu}
 \date{December 29, 2026}
 
@@ -33,245 +32,289 @@ Randomized Online Metric Matching\\on the Real Line}
 \maketitle
 
 \begin{abstract}
-For online metric matching on the real line, the optimal randomized
-competitive ratio is $\Theta(\sqrt{1+H})$ for each fixed server
-configuration. Here $H$ is the maximum entropy of the normalized
-gaps between consecutive distinct sites in any interval. Over all
-placements of $a\ge2$ sites with any prescribed positive capacities,
-the worst ratio is $\Theta(\sqrt{\log a})$. For $n$ unit servers
-this improves the $O(\log n)$ upper bound of Gupta and Lewi to
-the order of the lower bound of Peserico and Scquizzato.
+\begin{abstract}
+For irrevocable online matching to $n\ge2$ known labeled servers on the line, we give a polynomial-time randomized algorithm with optimal worst-case competitive ratio $\Theta(\sqrt{\log n})$ against an oblivious adversary. This improves the $O(\log n)$ bound of Gupta and Lewi and matches the lower bound of Peserico and Scquizzato up to constants.
 
-The $n$ labeled servers are known and the adversary is oblivious.
-Decisions are immediate and irrevocable, with no advice or lookahead.
-The expected bound holds on every fixed prefix without additive loss.
-We use $O(\log n)$ fair bits in total and $O((a^4+n^2)\log(2n))$
-exact arithmetic operations and comparisons per arrival, including
-integer division on rational data. Rational inputs admit polynomial
-bit complexity.
+For each placement on $a\ge2$ distinct sites the optimal ratio is $\Theta(\sqrt{1+H})$, where $H$ is the maximum base-two entropy of the relative gap lengths over intervals with distinct server endpoints. For any prescribed positive integer capacities, the worst placement gives $\Theta(\sqrt{\log a})$.
 
-The same entropy determines the spatial Lipschitz loss of lifting
-supermartingales to dominating martingales with unchanged initial
-values. An affine lift makes each decision computable from prices
-at the server sites alone. For the lower bound we exchange the
-masses of sibling intervals in a recursive partition. This forces
-online travel across scales while keeping the expected cumulative
-demand close to supply.
+We lift the dual price supermartingale to a dominating martingale with unchanged initial values. Counting scales from each gap's own length bounds the length-weighted mean squared slope by $O(1+H)$, and decreasing interpolation weights as slopes approach their limits yields the sharp spatial Lipschitz loss $\Theta(\sqrt{1+H})$. For the lower bound we exchange masses of sibling intervals, keeping the mean signed imbalance at every cut in $[-1,1]$.
+
+Since the lift is affine in the price at each state, prices at server sites suffice to mix responses. The expected guarantee holds on every fixed prefix without additive loss. The algorithm needs no advice or lookahead, uses $O(\log n)$ fair bits in total and has polynomial bit complexity for rational inputs.
+\end{abstract}
 \end{abstract}
 
 \section{Introduction}
 
-Suppose that the available servers are at $0$ and $2$ and the first
-request is at $1$. Choosing either server costs one. If the next request
-is at the location just used, the total cost is three, although the
-offline optimum is one. For either fixed continuation at $0$ or $2$,
-a fair first choice reduces the expected total to two. An adversary who can see the first match can always force three.
+Two servers sit at $0$ and $2$, and the first request arrives at $1$.
+Either match costs one, but a deterministic tie rule tells the
+adversary in advance which server to request next. Requesting the
+server just used brings the total cost to three, while an offline
+matching costs one. A fair coin reduces the expected total to two
+for either fixed continuation at $0$ or $2$. An adversary who sees
+the first match can still force three.
 
-Let $S=(s_1,\ldots,s_n)$ be a known list of real coordinates. Labels
-distinguish servers at the same coordinate. Requests $r_1,\ldots,r_n$
-arrive one at a time. Upon observing $r_t$ the algorithm must immediately
-choose an unused label $i_t$ and pay $\abs{r_t-s_{i_t}}$. This choice
-is irrevocable. The adversary fixes the sequence independently of the
-algorithm's random bits. Write
+For a sequence fixed in advance, how close can a randomized policy
+come to the offline cost? With many servers, even a cheap match can
+leave a neighboring interval one server short. Peserico and
+Scquizzato~\cite{PS} exploited this effect at several scales. They
+placed $n=2^k-1$ servers at the interior integers of $[0,N]$, where
+$N=2^k$. In round $j$, one request is drawn uniformly at random in each
+dyadic interval of length $2^j$ (discretized to the grid). Each round
+forces travel of order $N$, while at a fixed cut only one draw per round
+can contribute to the variance of the imbalance. Over $k$ rounds the
+expected online cost is $\Omega(kN)$, yet the expected offline cost is
+only $O(N\sqrt{k})$.
+We prove that a factor of order $\sqrt{\log n}$ suffices, closing
+the gap to the logarithmic upper bound of Gupta and Lewi~\cite{GL}.
+For a given placement, the lengths of the gaps between servers
+determine how many scales matter.
+
+\subsection{The model and the role of the gaps}
+
+The algorithm knows the server coordinates $S=(s_1,\ldots,s_n)$,
+with separate labels for servers at the same site. On seeing $r_t$
+it must irrevocably assign an unused label $i_t$, without advice or
+lookahead. For a full input $r=(r_1,\ldots,r_n)$ of real requests
+the two costs are
 \[
  \ALG(S,r)=\sum_{t=1}^n\abs{r_t-s_{i_t}},\qquad
  \OPT(S,r)=\min_{\pi\in\mathfrak S_n}\sum_{t=1}^n\abs{r_t-s_{\pi(t)}}.
 \]
-Let $\rho_n$ be the infimum of the constants $c$ for which every $S$
-admits a randomized online policy satisfying
-$\E\ALG(S,r)\le c\,\OPT(S,r)$ for every fixed $r$.
-There is no additive term, even when $\OPT=0$.
+On a shorter prefix the minimum ranges over injections into the labels.
+The policy need not know when the input will stop.
 
-For a shorter input the minimum is over injections into the labels.
-The policy need not know when the input will stop. Write $\log$ for
-the natural logarithm unless a base is indicated.
+For fixed $S$, let $\rho(S)$ be the infimum of the constants $c$ for
+which a randomized online policy satisfies
+$\E\ALG(S,r)\le c\,\OPT(S,r)$ on every full input fixed independently
+of its random bits. The inequality allows no additive term, even when
+$\OPT=0$. Prescribing the positive multiplicities $\mathbf c=(c_1,\ldots,c_a)$
+in order from left to right gives the online transportation problem
+on the line. We write $\rho(\mathbf c)$ for the supremum of $\rho(S)$
+over those placements and $\rho_n$ for the supremum over all lists
+of $n$ labels. The upper bounds will hold on every fixed prefix.
 
-If the distinct coordinates in increasing order have multiplicities
-$\mathbf c=(c_1,\ldots,c_a)$, define $\rho(\mathbf c)$ by the same
-inequality restricted to this vector, with the positions still
-arbitrary. This is online transportation on the line. We count the
-$n=\sum_i c_i$ labels explicitly. For fixed positions as well as
-capacities write $\rho(S)$ for the infimum for that particular list.
+Equal spacing and successive powers of two illustrate the difference
+between counting sites and measuring gaps. For $a$ equally spaced
+sites the $a-1$ gaps contribute equally to the diameter. For powers
+of two the largest gap alone accounts for more than half of it, and
+the same pattern recurs in every subinterval with server endpoints.
+The entropy of the gap proportions is $\log_2(a-1)$ in the first case
+and less than two bits in the second.
 
-\paragraph{The geometry of a configuration.}
-For a finite ordered set $X$, call its consecutive pairs elementary
-edges. In an interval $I$ of length $L>0$ with endpoints in $X$,
-put $p_e=\abs e/L$ for the length proportions of the elementary
-edges in $I$. Define
+The entropy of the entire list can be misleading. With one server
+at each of $0,1,2,3,4,1024$, the gap proportions have entropy below
+$0.05$ bits, yet the four gaps in $[0,4]$ have entropy two. A first
+request at $1024$ forces a finite-ratio policy to use that server
+almost surely, since the input could still have zero optimum. The
+whole difficulty of the cluster remains.
+
+For a finite ordered set $X$ we call the gaps between consecutive
+sites \emph{elementary edges}. If $I$ has endpoints in $X$ and length
+$L>0$, its edge proportions are $p_e=\abs e/L$ for $e\subset I$.
+The \emph{gap entropy} is
 \begin{equation}\label{eq:entropy}
       \mathcal H(X)=\max_I\sum_{e\subset I}p_e\log_2(1/p_e).
 \end{equation}
-Set $\mathcal H(X)=0$ for a singleton. Write $\mathcal H(S)$ using
-only the distinct sites of $S$. The maximum over intervals matters.
-A dense equally spaced cluster can be hard even if a single
-outlying gap accounts for almost the entire diameter. For $j\ge0$ put
-\begin{equation}\label{eq:rates}
- \begin{aligned}
- M_j&=256\max\{12288,64\ceil{\sqrt{1+j}}\},\\
- V_j&=\tfrac54\left((M_j+4)\tfrac{129}{128}+\tfrac2{128}\right).
- \end{aligned}
-\end{equation}
+For a singleton we take $\mathcal H(X)=0$, and for a list $S$ we
+compute $\mathcal H(S)$ on its distinct sites. Logarithms without a
+base are natural.
 
 \begin{theorem}\label{thm:main}
-Fix any positive integer capacities at $a\ge2$ sites, with total
-$n$. Put $g=\ceil{\log_2 a}$, $h=\ceil{\log_2 n}$ and
-$k=\floor{\log_2(a+1)}$. For every placement $S$,
+For any positive integer capacities at $a\ge2$ sites with a total of
+$n$ labels, the optimal randomized competitive ratios satisfy
 \[
-       \max\{2,\sqrt{\mathcal H(S)}/34\}
-             \le \rho(S)\le C\sqrt{1+\mathcal H(S)}
+ \rho(S)=\Theta\!\left(\sqrt{1+\mathcal H(S)}\right),\qquad
+ \rho(\mathbf c)=\Theta(\sqrt{\log a}),\qquad
+ \rho_n=\Theta(\sqrt{\log n}).
 \]
-where one may take $C=85\,000\,000$. In the worst case over placements,
-\[
- \max\{2,\sqrt{6(k+2)}/8\}\ \le\ \rho(\mathbf c)\ \le\
- \min\{V_g,20651\sqrt h,\ 68h^{7/8},\ 47h^{9/10}\}.
-\]
-A single randomized policy attains all these upper bounds in
-expectation on every fixed prefix. It uses at most $4h+53$ independent
-fair bits in total, with zero advice, no lookahead or reassignment,
-and no additive constant. Including initialization and private
-replays, the worst-case work per arrival is $O((a^4+n^2)\log(2n))$
-exact arithmetic operations and comparisons, including integer
-division for dyadic rounding. For rational coordinates the bit
-complexity is polynomial in $n$ and the input bit length.
+The first estimate holds for every placement, and all implicit
+constants are absolute. The explicit two-sided bounds are those in
+Section~\ref{sec:explicit}. A single randomized policy, chosen before
+the first request, attains all the upper bounds in expectation on
+every fixed prefix. It uses at most
+$4\ceil{\log_2 n}+53$ independent fair bits in total, with no advice,
+lookahead, reassignment or additive constant. Including
+initialization and private replays of earlier requests, its worst-case
+work per arrival is $O((a^4+n^2)\log(2n))$ exact arithmetic operations
+and comparisons, including integer division for dyadic rounding.
+For rational coordinates the bit complexity is polynomial in $n$ and
+the input bit length.
 \end{theorem}
 
-In particular $\rho(\mathbf c)=\Theta(\sqrt{\log a})$ uniformly in
-the capacities, and $\rho_n=\Theta(\sqrt{\log n})$ by taking the worst
-placement with $n$ labels. If all servers coincide, every policy is
-optimal. Equal spacing gives the explicit worst-case lower bound.
-Neither conclusion requires a separation assumption.
-
-The work bound counts a rational arithmetic operation as one step.
-On input reals we use addition, subtraction, scaling by rationals and
-comparison. All truncations are on internal rational data. The bit
-bound accounts separately for operand lengths. We make no claim of
-polynomial time in the length of a binary encoding of the capacities
-alone.
+The input lists all $n=\sum_i c_i$ labels explicitly, so the time
+bound need not be polynomial in the length of a binary encoding of
+the capacities alone. A rational arithmetic operation counts as one
+step. On input reals we use addition, subtraction, scaling by rationals
+and comparison, with truncations confined to internal rational data.
+The bounds require no minimum separation, and when all servers
+coincide every policy is optimal.
 
 \subsection{Earlier bounds}
 
 Gupta and Lewi~\cite[Theorems~1 and~2]{GL} obtained a randomized
 $O(\log n)$ bound on the line by controlling the spread of the servers
 and analyzing choices between neighbors. Their second algorithm gives
-the same order in doubling metrics. Raghvendra~\cite{RM} established
-the sharp order $\Theta(\log n)$ for the deterministic Robust Matching
-algorithm on the line. Its lower bound concerns that algorithm.
-Peserico and Scquizzato~\cite[Theorem~2.3]{PS} proved a
-$\sqrt{\log_2(n+1)}/15$ lower bound for randomized algorithms on the
-line at sizes $n=2^k-1$. Their requests arrive at successive spatial
-scales. Online costs add across scales, whereas offline imbalances
-grow only as the square root of their number. Section~\ref{sec:lower}
-sharpens this construction for equal spacings by estimating a whole
-round at once and averaging cut variances in space. For arbitrary
-positions the rounds need not tile the line at comparable scales.
+the same order in doubling metrics. The $\Omega(\sqrt{\log n})$ lower
+bound of Peserico and Scquizzato~\cite{PS} for $n=2^k-1$ applies to
+every randomized algorithm on the line. We return to their construction
+for the explicit lower bound at equal spacing. On irregular sites the
+intervals at a given scale need no longer tile the line.
 
-In general metrics Kalyanasundaram and Pruhs~\cite{KP} gave a
-deterministic $(2n-1)$ guarantee and Bansal, Buchbinder, Gupta and
-Naor~\cite{BBGN} obtained randomized $O(\log^2 n)$. The dependence
-on $n$ in the deterministic Permutation rule can persist even with
-four distinct sites on the line, as Nicoletti, Peserico and
-Scquizzato~\cite[Theorem~1]{NPS} show. For arbitrary capacities
-Arndt, Moseley, Pruhs and Uetz~\cite[Theorem~1]{AMPU}
-prove the deterministic bound $2a-1$ for the work function algorithm.
-Their matching lower bound ranges over metrics. They also use
-zero-cost requests to reduce prescribed capacities to unit capacities.
+The recursive construction of Antoniadis, Fischer and
+T\"onnis~\cite{AFT} gives a logarithmic lower bound for certain local rules,
+including Harmonic with fresh randomness at each request. Their
+argument uses a weighted condition on the spacings and a joint event
+in two sibling subtrees. Both surviving servers must lie in the
+outer halves of their subtrees, away from the separating request.
+For Harmonic the two subtrees evolve independently, so symmetry
+gives this event probability $1/4$. Symmetric marginals alone would
+allow a shared fair bit to put both survivors in their respective
+left halves or both in their right halves, ruling out the event.
+Our affine rule can couple decisions far apart on the line. It tests
+prices against the remaining supply and the demand so far across a
+whole group of sites, which can extend well beyond the two neighbors
+of the request.
 
-Two recent preprints refine the randomized tree approach.
-For $a$ distinct server sites
-Harada~\cite[Theorem~1.1]{Harada} obtains $O((\log a/\log\log a)^2)$
-in general metrics. Gor, Roy and Varadarajan~\cite[Theorem~1]{GRV} obtain
-$O(\log\Delta\log\log\Delta)$ on $\Delta$-ary $2$-hierarchically
-separated trees, allowing several servers at a leaf. Their
-bounded-degree embedding argument applied to the $a$ sites gives
-$O(\log a)$ on the line. Indeed, first move each request to a nearest
-site. These moves cost at most $\OPT$ in total, so the new optimum
-is at most $2\OPT$. The tree guarantee for bounded degree is
-constant, but the expected stretch is $O(\log a)$. Our proof controls
-price differences in the original order. The three preprints enter
-only this comparison.
+For the deterministic algorithm Robust Matching,
+Raghvendra~\cite{RM} established the sharp order $\Theta(\log n)$ on
+the line. In general metrics, Kalyanasundaram and Pruhs~\cite{KP} and,
+independently, Khuller, Mitchell and Vazirani~\cite{KMV}
+obtained the deterministic guarantee $2n-1$. The dependence on $n$
+in the Permutation rule can persist even with four distinct sites on
+the line~\cite[Theorem~1]{NPS}. For arbitrary capacities Arndt, Moseley,
+Pruhs and Uetz~\cite[Theorem~1]{AMPU} obtain $2a-1$ for the deterministic
+work function algorithm, with a matching lower bound over metrics.
+They also use zero-cost requests to reduce prescribed capacities to
+unit capacities.
 
-\subsection{From a price process to an online decision}
+For randomized matching in general metrics, Bansal, Buchbinder, Gupta
+and Naor~\cite{BBGN} obtained $O(\log^2 n)$, and
+Harada~\cite[Theorem~1.1]{Harada} gives $O((\log a/\log\log a)^2)$
+for $a$ distinct sites. Gor, Roy and Varadarajan~\cite[Theorem~1]{GRV}
+give $O(\log\Delta\log\log\Delta)$ on $\Delta$-ary
+$2$-hierarchically separated trees with several servers allowed at a
+leaf. Their bounded-degree embedding argument gives $O(\log a)$ on
+the line. Indeed, moving each request to a nearest site costs at most
+$\OPT$ in total and raises the optimum to at most $2\OPT$. The tree
+bound is then constant, but the expected stretch is $O(\log a)$.
+We work directly with price differences in the order of the sites.
+Concurrently, Gor and Roy~\cite[Theorem~1]{GR26} obtained the same optimal
+randomized order on the line through a modification of the Permutation
+algorithm and a geometric variational inequality. Our approach uses
+martingale lifting and also characterizes the competitive ratio for each
+fixed server configuration. The four recent preprints~\cite{AMPU,Harada,GRV,GR26}
+are used only for comparison.
 
-The obstacle to computing a decision appears even on a short
-integer grid. A length-$q$ input on $p$ sites has $p^q$ possible leaves.
-One inequality for each leaf gives a useful characterization of a
-fractional policy, but even listing these inequalities can take
-exponential time. Our algorithm tests prices on the current sites
-instead. On $p$ server sites its fractional computation stores the
-prefix demand projected onto those sites, a remaining pool and a
-convex combination of at most $p+1$ affine functions with their
-associated states. The weights are deterministic data. Sampling a
-single function could destroy the guarantee at the next price.
+\subsection{Why prices lead to entropy}
 
-First give grid requests an arbitrary joint distribution. The dual of
-the fractional online matching problem supplies a price $f_t(x)$ for
-each position $x$ after $t$ observations. At a fixed position the price
-can fall in conditional expectation. This is the wrong direction for
-bounding the price paid now by a terminal price. If we can dominate
-$f$ by a martingale $g$ with the same initial prices, then
-$\E g_t(r_t)=\E g_n(r_t)$. All requests can now be priced at the same
-time and compared with the offline matching. The loss is the spatial
-Lipschitz constant of $g_n$.
+For the moment suppose the requests lie on a finite grid and have an
+arbitrary joint law. The dual of the fractional online matching problem
+gives a price $f_t(x)$ at each site $x$ after $t$ observations. This
+price can fall in conditional expectation. We would like to compare
+the price at arrival with the price at the end, when we can pair all
+requests with their offline partners. A dominating martingale $g$
+with $g_0=f_0$ allows exactly that comparison, since
+$\E g_t(r_t)=\E g_n(r_t)$. The loss is the spatial Lipschitz constant
+of $g_n$.
 
-Adding back the drift separately at each vertex can make this loss
-arbitrarily large. On two vertices, start at $(0,0)$ and at each
-continuation take children $(0,0)$ and $(0,-1)$ with equal probabilities.
-Freeze the second child forever. This is a $1$-Lipschitz
-supermartingale. Following all centered increments along $t$ successive
-zero children creates slope $t/2$.
+The pointwise Doob decomposition suggests adding back the predictable
+decrease at each site. The resulting martingale has increments
+$f_{t+1}(x)-\E_t f_{t+1}(x)$, where $\E_t$ conditions on the history
+through time $t$. On two sites a unit apart, suppose the price
+starts at $(0,0)$. At each visit to $(0,0)$ it either stays there
+or moves permanently to $(0,-1)$, with equal probabilities. The
+prices are $1$-Lipschitz supermartingales. On every step that leaves
+the price at $(0,0)$, the second coordinate has raw increment zero
+but centered increment $1/2$. After $t$ such steps the compensated
+values differ by $t/2$.
 
-A vertex stops tracking its own price when its slack over that
-price becomes too large. It then takes increments from its surviving
-neighbors. Two estimates make this work. Moving the neighbors must
-cost less than the drift already collected at the vertex. And a
-single edge must be protected even when increments at many scales
-have the same sign. We hold the interpolation density fixed through
-small enlargements of a gap and reduce the density where the slope
-is already large. A logarithmic barrier then charges a bounded
-amount of energy per unit length at each scale.
+We therefore let nearby sites share centered increments. Initially
+all sites are active. Before the next observation we lower the current
+prices to the conditional means of the next prices while holding the
+lifted values fixed. We monitor the slacks $g-f$ at consecutive active
+sites. When their difference reaches a prescribed multiple of the
+distance between them, the site with greater slack leaves the active
+set. At the observation each survivor takes its own centered increment.
+A removed site takes a weighted average of the centered increments
+at its active neighbors.
 
-Counting all scales up to the diameter would reintroduce the spread
-of the sites. The key is to start the count for an elementary gap
-only at its own length. In a block of length $L$, a gap of length
-$d$ then contributes at most a constant times
-$d(1+\log(L/d))$. After division by $L$ the sum is controlled by the
-entropy of the gap proportions. For equally spaced sites the entropy
-grows logarithmically. For sites at successive powers of two it stays
-bounded even as the diameter grows exponentially.
+Even the choice of weights matters. At site $1$ between $0$ and
+$b\ge2$, ordinary linear interpolation gives weight $1/b$ to $b$.
+Each doubling of $b$ costs one unit of transport between successive
+weight distributions, although the nearer endpoint stays one unit away.
 
-The same construction solves the computational problem. Each state
-acts affinely on a trial price. Raising that price at a request
-identifies one feasible removal. Freezing the lifted value during the
-return to the trial price supplies a new state. An ellipsoid
-certificate combines these responses into one decision valid for
-\emph{every} price. Interpolating a price at a request between two
-servers costs at most twice the distance to the closer one, paid
-outside the martingale loss. This keeps the dimension bounded by the
-number of server sites even if every request occupies a new position.
+We confine the interpolation density to the middle of the gap and
+reuse it while the gap stays at the same scale. To protect slopes
+$\sigma$ close to the allowed magnitude $M$, we weight the density
+by $1-\sigma^2/M^2$ before rounding. A logarithmic energy cancels
+this factor in its first variation. The signed slopes, weighted by
+length, then sum to an endpoint difference, bounding the energy
+increase per unit length at each scale.
 
-For the converse, split a hard interval recursively at server sites.
-Each split will produce one independent request. Drawing uniformly
-in each parent would overweight its longer child at every split,
-and the accumulated bias could dwarf the offline fluctuations.
-Instead exchange the children's shares of the parent length. Adding
-the original uniform law to the exchanged law gives one uniform
-law on each child. This identity telescopes, and a density estimate
-on the reasonably balanced splits still forces online travel.
+An elementary gap of length $d$ in a block of length $L$ begins to
+contribute at its own scale, so its total charge is
+$O(d(1+\log(L/d)))$. Summing over gaps and dividing by $L$ gives
+the entropy sum in \eqref{eq:entropy}, up to an additive constant
+and a change of base. Since the energy dominates half the squared
+slope, the length-weighted mean of $\sigma^2$ is $O(1+\mathcal H)$.
+Taking $M$ to be a sufficiently large multiple of $\sqrt{1+\mathcal H}$
+therefore leaves enough interpolation mass for the next scale.
 
-Section~\ref{sec:dual} gives the distributional argument.
-Sections~\ref{sec:oracle} and~\ref{sec:cuts} give the algorithm on a
-grid and Section~\ref{sec:affine} proves the geometric estimates.
-Sections~\ref{sec:budget}--\ref{sec:work} handle real coordinates,
-integral decisions and computational costs. Section~\ref{sec:geometry}
-tracks the entropy through rounding. Section~\ref{sec:lower}
-proves the lower bounds for both matching and lifting.
+\subsection{Price tests and hard inputs}
 
-\section{Grid martingales and the prefix program}\label{sec:dual}
+A policy obtained from the distributional argument could still require
+a separate constraint at each of the $p^q$ leaves of a length-$q$
+request tree on $p$ sites. We can work at the observed prefix instead.
+At each trial price we find a removal and a successor state that satisfy
+the required prefix inequality at that price. Once chosen, their payoff
+is affine in the test price. A cutting-plane certificate combines these
+pointwise guarantees into one fractional decision valid throughout the
+price domain, up to a controlled rounding error.
 
-Let $X$ be a finite subset of the line with at least two points.
-Work on a finite rooted probability tree with a single root, and discard branches of probability zero.
-All conditional expectations use the observed tree filtration.
+Sampling a single state from the mixture could destroy the guarantee
+at the next price. Instead we retain at most $p+1$ states and their
+weights, together with the projected demand and remaining pool.
+For a request between sites, interpolating prices costs at most
+twice the distance to the closer site, paid outside the martingale
+loss. Thus even a sequence of entirely new request locations needs
+only one price variable per supply site.
 
+For the lower bound we split an interval at server sites and draw one
+independent request per split. At a cut let $Z$ be demand minus supply
+to its left. Uniform sampling in each parent followed by rounding to
+the left can give $\E Z>1$. Exchanging the children's shares of the
+parent mass makes successive generations cancel, leaving
+$\abs{\E Z}\le1$. To bound the offline cost we also need the variance
+of $Z$. Enough intervals split reasonably evenly that online travel
+still accumulates across scales.
+
+The algorithm and the lower bound meet in the price comparison of
+Section~\ref{sec:dual}. We derive the price tests in
+Section~\ref{sec:oracle} before constructing the lift in
+Section~\ref{sec:affine}, so that the properties needed for a
+computable decision are clear. Sections~\ref{sec:budget}--\ref{sec:bounds}
+turn fractional decisions into irrevocable assignments, with the
+full policy in Section~\ref{sec:policy}. The hard input laws of
+Section~\ref{sec:lower} give lower bounds for both matching and
+lifting. Section~\ref{sec:work} analyzes the running time.
+
+\section{Prices and martingales}\label{sec:dual}
+
+Under a fixed joint law of the requests, the dual variables of
+fractional online matching have a probabilistic interpretation.
+They give a price process whose lift controls the expected cost
+for that law. Only when we pass to a single policy for all inputs
+will we need minimax.
+
+Throughout this section $X$ is a finite subset of the line with at
+least two points. We work on finite probability trees with a single
+root, omit branches of probability zero and condition on the observed
+tree filtration. For the explicit grid estimate we use the constants
+\begin{equation}\label{eq:rates}
+ M_j=256\max\{12288,64\ceil{\sqrt{1+j}}\}\qquad(j\ge0).
+\end{equation}
+
+\begin{samepage}
 \begin{theorem}[Spatial martingale lifting]\label{lem:lift}
 Suppose that $f_t(x)$ is adapted, is a supermartingale in $t$ at each
 $x\in X$, and is $1$-Lipschitz in $x$ at every node. There is an adapted
@@ -284,25 +327,24 @@ On the grid $\{0,\ldots,m\}$ the choice $M=M_{\ceil{\log_2 m}}$
 suffices. For $m\ge6$ the grid also requires
 $M\ge\sqrt{6(\floor{\log_2(1+m/2)}+2)}/8$.
 \end{theorem}
+\end{samepage}
 
-The upper bound will follow from Lemma~\ref{lem:affine} by using
-one common state for all children of a node. We first explain the
-consequence for matching. The converse in Section~\ref{sec:lower}
-will use this implication.
-
-Fix $n$ labeled servers in $X$. A fractional decision allocates a unit
-of demand among labels, subject to total capacity one per label on
-every history. We first optimize in expectation for an arbitrary input
-law. The passage to one policy for all sequences will use a second,
-finite optimization.
+The upper bound follows by giving all children of a node the same
+affine map before the next observation. We construct that map in
+Section~\ref{sec:affine}. For the matching application, suppose $n$
+labeled servers lie in $X$. A fractional policy may divide each
+unit request among them, subject to capacity one per label on every
+history.
 
 \subsection{Prices for a fixed law}
 
-Give $X^n$ any probability law. In the tree of its positive-probability
-prefixes, let $\pi_v$ be the probability of reaching node $v$, and
-$r_v$ the request at each nonroot node. Write $v\preceq\omega$ when
-$v$ lies on the path to leaf $\omega$. With all node sums below
-excluding the root, the fractional problem is
+Under any law on $X^n$, a fractional online policy makes the same
+decision on all inputs with a common observed prefix. Thus one row
+of variables $x_{vi}$ suffices at each nonroot node $v$ of the tree
+of positive-probability prefixes. Let $\pi_v$ be the probability of
+reaching $v$, let $r_v$ be the request there and write $v\preceq\omega$
+if $v$ lies on the path to leaf $\omega$. Omitting the root from all
+node sums gives the program
 \[
 \begin{aligned}
  \text{minimize}\quad &\sum_v\pi_v\sum_i \abs{r_v-s_i}\,x_{vi}\\
@@ -312,40 +354,44 @@ excluding the root, the fractional problem is
    &x_{vi}\ge0 &&\text{for each }v,i .
 \end{aligned}
 \]
-A single row per prefix enforces nonanticipation. The path equalities
-follow from capacities since total demand is $n$. Conversely each
-prefix extends to a leaf, so nonnegativity and the equalities enforce
-all prefix capacities. A fixed enumeration of labels is feasible and
-the feasible set is compact.
+Every path uses all $n$ units of supply, which explains the equalities
+for each label. Conversely, nonnegativity and these equalities enforce
+the capacities on every prefix, since each prefix extends to a leaf.
+The feasible set is compact and contains any fixed ordering of the labels.
 
-Use free dual multipliers $\pi_v\alpha_v$ for the row equalities and
-$-\pi_\omega\beta_{\omega i}$ for the path equalities. The constraint
-for $x_{vi}$ reads
+With free multipliers $\pi_v\alpha_v$ for rows and
+$-\pi_\omega\beta_{\omega i}$ for paths, the constraint for $x_{vi}$ is
 \[
  \pi_v\alpha_v-\sum_{\omega\succeq v}\pi_\omega\beta_{\omega i}
                   \le \pi_v\abs{r_v-s_i}.
 \]
-Let $\E_t$ condition on the observed prefix of length $t$, and write
-$\beta_i$ for the terminal variable taking value $\beta_{\omega i}$
-at leaf $\omega$. Dividing by $\pi_v$ gives the dual problem of
-maximizing
+After division by $\pi_v$ the sum over leaves becomes a conditional
+expectation. With $\E_t$ denoting conditioning on the first $t$ requests
+and $\beta_i(\omega)=\beta_{\omega i}$, the dual maximizes
 \[
  \E\left[\sum_{t=1}^n\alpha_t-\sum_{i=1}^n\beta_i\right]
  \quad\text{subject to}\quad
        \alpha_t\le \abs{r_t-s_i}+\E_t\beta_i\quad\text{for all }i,t .
 \]
-
-For any feasible prices, including time zero in the definition, put
+For any feasible dual solution, the largest permissible request price
+at a given site is described by the envelope
 \[
-            f_t(x)=\min_i\bigl(\abs{x-s_i}+\E_t\beta_i\bigr).
+ f_t(x)=\min_i\bigl(\abs{x-s_i}+\E_t\beta_i\bigr),\qquad 0\le t\le n .
 \]
-This minimum is $1$-Lipschitz in $x$. At fixed $x$, the conditional
-mean of the next minimum is at most the minimum of the conditional
-means, so $f$ is a supermartingale. Also $\alpha_t\le f_t(r_t)$ and
-$f_0(s_i)\le\E\beta_i$. Apply Theorem~\ref{lem:lift}. Since $r_t$ is
-known at time $t$, conditioning separately on each value of $r_t$
-gives $\E g_t(r_t)=\E g_n(r_t)$. The expected terminal value at
-$s_i$ is $g_0(s_i)=f_0(s_i)$. Hence
+The envelope is $1$-Lipschitz in $x$ and is a supermartingale at
+each $x$, since taking the minimum before the conditional expectation
+can only decrease the result. In particular $\alpha_t\le f_t(r_t)$
+and $f_0(s_i)\le\E\beta_i$.
+
+Theorem~\ref{lem:lift} lets us price all requests and servers at
+the terminal time. A request location $r_t$ is already known at
+time $t$, so we may condition separately on its possible values.
+The martingale identities for requests and servers are therefore
+\[
+       \E g_t(r_t)=\E g_n(r_t),\qquad
+       \E g_n(s_i)=g_0(s_i)=f_0(s_i).
+\]
+Domination at arrival and equality at the root now give
 \[
 \begin{aligned}
  \E\left[\sum_t\alpha_t-\sum_i\beta_i\right]
@@ -355,19 +401,17 @@ $s_i$ is $g_0(s_i)=f_0(s_i)$. Hence
 \end{aligned}
 \]
 The last inequality pairs terminal prices along an optimal matching
-at each leaf. Finite linear programming duality bounds the minimum
-expected fractional cost by $M\,\E\OPT$.
+at each leaf. Finite linear programming duality therefore bounds the
+minimum expected fractional cost by $M\,\E\OPT$.
 
-\subsection{Removing the law}
+\subsection{One policy for all inputs}
 
-Let $\mathcal X$ be the compact polytope of fractional policies on the
-full prefix tree. A policy defined on a support tree extends to the
-other branches by using arbitrary remaining capacity. For a leaf
-$\omega$ let $c_\omega(x)$ denote its cost under $x\in\mathcal X$.
-Give the other player a probability vector $p$ on the leaves. The
-preceding result bounds the minimum over $x$ for every $p$. Apply
-finite matrix minimax to the vertices of $\mathcal X$ and the leaves,
-averaging vertex policies by convexity, to get
+A policy on a support tree extends to the full tree by spending any
+remaining capacity on the other branches. Hence for every probability
+vector $p$ on the leaves we have a bound on the minimum over the
+same compact polytope $\mathcal X$ of full-tree policies. If
+$c_\omega(x)$ denotes the cost of $x$ at leaf $\omega$, finite matrix
+minimax applied to the vertices of $\mathcal X$ and the leaves gives
 \[
  \min_{x\in\mathcal X}\max_\omega
       \bigl(c_\omega(x)-M\OPT_\omega\bigr)
@@ -375,59 +419,81 @@ averaging vertex policies by convexity, to get
       \sum_\omega p_\omega\bigl(c_\omega(x)-M\OPT_\omega\bigr)
  \le0 .
 \]
-This difference formulation covers zero optimum. A single policy
-satisfies all leaf inequalities simultaneously.
+Averaging vertex policies gives a point of $\mathcal X$ by convexity.
+Working with differences makes the conclusion valid even on leaves
+of zero optimum.
 
-Equivalently, add $c_\omega(x)\le M\OPT_\omega$ for every leaf to the
-full tree constraints and select the lexicographically least feasible
-point by successive linear minimizations. For the stated grid upper bound
-the distances, $M$ and leaf optima are integers, so this is a finite rational computation. It uses
-only the grid, horizon and server list. No distribution or future
-request is supplied to the policy. The converse will need only the
-fixed-law program. The polynomial-time algorithm runs neither program.
+On the unit grid with the stated integer $M$, the leaf inequalities
+$c_\omega(x)\le M\OPT_\omega$ have integer data. Successive linear
+minimizations can select the lexicographically least feasible point
+using only the grid, horizon and server list. This finite rational
+construction explains existence, but the tree can have exponentially
+many leaves. We next replace both programs by price tests at a single
+observed prefix.
 
-\section{Computing a fractional decision from price tests}\label{sec:oracle}
+\section{From affine prices to online decisions}\label{sec:oracle}
 
-The terminal comparison in Section~\ref{sec:dual} uses only a difference
-of lifted prices. We keep such a comparison valid at each prefix by
-adding the price of the remaining supply. Doing so lets us replace the
-minimax calculation by an optimization with one variable per gap between supply sites.
+The terminal comparison paired each request price with the price of
+its offline partner. At an intermediate time we still have unused
+supply, and different continuations may make different parts of it
+valuable. To avoid guessing the continuation we account for the
+remaining supply at every admissible price at once.
 
-\subsection{Parameters and states}
+The invariant is simplest for exact decisions starting at time zero
+with all requests at supply sites. We regard the initial supply $S$
+as a mass on these sites. After $t$ requests let $A$ be the remaining
+mass, $C$ the service cost and
+$\mu=\sum_{j\le t}\delta_{r_j}-S$. A price $f$ is a $1$-Lipschitz
+function on the sites, and $\langle\xi,f\rangle$ denotes integration
+against a signed mass $\xi$. We seek a convex combination of affine
+maps $g_L$ whose average, denoted by $\E_L$, satisfies
+\[
+     \langle A,f\rangle+\E_L\langle\mu,g_L(f)\rangle\ge C
+                       \qquad\text{for every price }f .
+\]
+The two terms cancel at the start, when $A=S$, $\mu=-S$ and the
+map is the identity. Once $A$ is empty, pairing the terms in $\mu$
+along an offline matching bounds $C$ by its cost times the common
+Lipschitz bound. In between, affinity will let us preserve the entire
+family of inequalities with a single fractional removal per request.
 
-The matching algorithm uses the global parameters
+\subsection{Affine maps on the supply sites}
+
+A local problem has $p=d+1$ sites
+$X=\{x_0<\cdots<x_d\}\subseteq[0,m]\cap\mathbb Z$ and nonnegative
+integer supply of total $1\le q\le n$ on $X$. For each such group
+we allow an error of $1/n$ per arrival, using the common grid bound
+$m$ and mass denominator $Q$ given by
 \[
    m=2^{24}n^2,\qquad Q=2^{\ceil{\log_2(64n^2m)}} .
 \]
-A local computation uses $p=d+1$ sites
-$X=\{x_0<\cdots<x_d\}\subseteq[0,m]\cap\mathbb Z$ and a nonnegative
-integer supply $S$ of total $1\le q\le n$ on $X$. Only the sites,
-supply, horizon and interpolation parameters vary by group. All groups use
-the global accuracy budget $1/n$ per arrival.
-
-With the notation of \eqref{eq:entropy}, put
-$\nu(t)=\floor{\log_{33/32}t}$ for $t>0$ and set
+The spatial bound depends on the local gaps. To compute it by
+rational comparisons we count levels between an edge length
+and the length of its enclosing interval. With
+$\ell_{\rm sc}(t)=\floor{\log_{33/32}t}$ for $t>0$ and the proportions
+from \eqref{eq:entropy}, let
 \[
- D(X)=\max_I\sum_{e\subset I}p_e\bigl(\nu(L)-\nu(\abs e)\bigr),
+ D(X)=\max_I\sum_{e\subset I}p_e\bigl(\ell_{\rm sc}(L)-\ell_{\rm sc}(\abs e)\bigr),
  \qquad j(X)=\floor{D(X)/23}.
 \]
-Take $D(X)=0$ for a singleton.
-Since $(33/32)^{23}>2$,
+For a singleton $D(X)=0$. Otherwise $(33/32)^{23}>2$ gives
+$\ell_{\rm sc}(L)-\ell_{\rm sc}(\abs e)\le1+23\log_2(L/\abs e)$.
+Averaging with weights $p_e$ and using
+$\mathcal H(X)\le\log_2(p-1)$ for $p\ge2$ yields
 \begin{equation}\label{eq:levelcount}
  D(X)\le 1+23\mathcal H(X),\qquad
  j(X)\le\ceil{\log_2 p}.
 \end{equation}
-Indeed $\mathcal H(X)\le\log_2(p-1)$ for $p\ge2$ by concavity of
-the logarithm. We use $M=M_{j(X)}$ from \eqref{eq:rates} and
-$J=2^{\ceil{\log_2(4096mM)}}$. The level count is rational on integer
-sites, and the algorithm never evaluates a logarithm of a gap
-proportion.
+The algorithm uses $M=M_{j(X)}$ from \eqref{eq:rates} and the denominator
+$J=2^{\ceil{\log_2(4096mM)}}$ for the interpolation weights. Comparing
+integer lengths with powers of $33/32$ suffices to compute $D(X)$
+without evaluating any entropy.
 
-A price is any $1$-Lipschitz function on $X$. Write $\langle\nu,f\rangle$
-for integration against a signed mass $\nu$. The following lemma is the
-geometric input. Its quantifier over prices allows repeated queries to
-the same state.
+We need a map that can be tested repeatedly at different prices before
+we commit to its successor. The following lemma gives such maps and a
+way of changing the argument while preserving the value.
 
+\begin{samepage}
 \begin{lemma}[Affine lift]\label{lem:affine}
 For any integer $m\ge1$, nonempty $X\subseteq\{0,\ldots,m\}$ and
 integer $M\ge M_{j(X)}$, there is a family of states with the following properties. A state $L$ represents $g_L(f)=b_L+P_L f$, where each row of $P_L$
@@ -441,162 +507,156 @@ Given prices $F\ge f$ we can construct a child $L'$ satisfying
                     g_{L'}(f)=g_L(F).
 \end{equation}
 \end{lemma}
+\end{samepage}
 
-Section~\ref{sec:affine} proves the lemma, including a rule for forming
-the rows with short rational descriptions. A state may be copied before
-creating a child. On the full unit grid $D(X)=\nu(m)$ so
-$j(X)\le\ceil{\log_2 m}$.
+We may copy a state before creating a child. Section~\ref{sec:affine}
+proves the lemma and constructs the rows with short rational descriptions.
 
-\paragraph{Why the same lemma gives the martingale.}
-For Theorem~\ref{lem:lift}, take the whole grid and put the identity
-state at the root. At a node with state $L$ and price $F=f_t$, report
-$g_t=g_L(F)$. The conditional mean $f=\E_t f_{t+1}$ is a price and
-$f\le F$. Give \emph{every} child the state $L'$ from \eqref{eq:freeze},
-chosen before observing the child. Affinity gives
+To see how \eqref{eq:freeze} produces a martingale, we start with
+the identity at the root and set
+$g_t=g_L(F)$ at a node with state $L$ and price $F=f_t$. The
+conditional mean $f=\E_t f_{t+1}$ is itself a price and satisfies
+$f\le F$. Thus we can choose $L'$ from $L,F,f$ \emph{before} the next
+observation and give every child that same state. Subtracting the two
+evaluations of this fixed affine map gives
+\[
+  g_{t+1}-g_t
+    =g_{L'}(f_{t+1})-g_{L'}(f)
+    =P_{L'}\bigl(f_{t+1}-\E_t f_{t+1}\bigr).
+\]
+The matrix $P_{L'}$ is known at time $t$, even though the choice of
+state may depend on the prices. In particular,
 \[
         \E_t g_{t+1}=g_{L'}(\E_t f_{t+1})=g_{L'}(f)=g_L(F).
 \]
-Domination and the spatial bound hold node by node. This proves the
-grid upper assertion assuming only Lemma~\ref{lem:affine}.
+Lemma~\ref{lem:affine} gives domination and the spatial bound at every
+node. On the full unit grid $D(X)=\ell_{\rm sc}(m)$, so
+$j(X)\le\ceil{\log_2 m}$ as required in Theorem~\ref{lem:lift}.
 
-\subsection{A common inequality for all prices}
+\subsection{Requests between sites and initialization}
 
-The sites in $X$ need only include the supply. For any grid request
-$r$, write $\eta_r$ for its linear interpolation weights on the two
-bracketing sites. At a site use its point mass, and outside the hull
-use the nearest endpoint. Write $\bar u(r)=\langle\eta_r,u\rangle$.
-Linear interpolation with constant continuation preserves the
-Lipschitz bound. Its cost for the distance function is
+A new request location need not enlarge the price domain. For a grid
+request $r$ between two sites, let $\eta_r$ be the linear interpolation
+weights on the bracketing sites. At a site $\eta_r$ is its point mass,
+and beyond the hull it is the point mass at the nearer endpoint.
+The extension $\bar u(r)=\langle\eta_r,u\rangle$ preserves the Lipschitz
+bound. Between sites at distances $l,b>0$ the interpolated distance to
+$r$ is $2lb/(l+b)$, so everywhere
 \[
  e(r)=\langle\eta_r,\abs{\cdot-r}\rangle
        \le 2\operatorname{dist}(r,X).
 \]
-Indeed, between sites at distances $l,b>0$ this cost is $2lb/(l+b)$.
-We use the interpolation only for evaluating prices. The service
-cost always uses the actual request.
+Interpolation affects only prices, since we measure service cost
+from the request itself.
 
-We allow a computation to begin with an arbitrary injection of its
-first $t_0$ requests into supply, of grid cost $D_0$. These are
-private assignments used to initialize a new budget. The ordinary
-start has $t_0=D_0=0$. For $t\ge t_0$ write
+Besides the interpolation error and a numerical loss of at most
+$1/n$ per step, the invariant must accommodate changes of scale.
+In Section~\ref{sec:budget} we may have to start a fresh computation
+after $t_0$ requests. Any injection of these requests into supply,
+of grid cost $D_0$, will do for this private initialization, which
+leaves all earlier assignments intact. An ordinary start corresponds
+to $t_0=D_0=0$.
+
+For $t\ge t_0$ the signed mass and accumulated interpolation error are
 \[
   \mu=\sum_{j\le t}\eta_{r_j}-S,\qquad
   E_t=\sum_{t_0<j\le t} e(r_j).
 \]
-Let $A$ be the remaining pool and $C$ the grid cost including the
-initial injection. We store a convex combination of states such that
+With the injection included in $C$, the invariant becomes
 \begin{equation}\label{eq:inv}
   \langle A,f\rangle+\E_L\langle\mu,g_L(f)\rangle
       \ge C-2D_0-E_t-(t-t_0)/n
                  \qquad\text{for every price }f .
 \end{equation}
-At initialization use the identity. The left side is the sum of
-$\bar f(r_j)-f(s_{i_j})$ over the injection, at least $-D_0$,
-which is exactly the required threshold since $C=D_0$.
+At initialization the identity map makes the left side the sum of
+$\bar f(r_j)-f(s_{i_j})$ over the injection, which is at least
+$-D_0$ by the Lipschitz bound. Since $C$ already equals $D_0$,
+subtracting $2D_0$ makes the required threshold exactly $-D_0$.
 
-At $t=q$ the pool is empty. Pairing each $\bar g_L(r_j)$ with the
-price of its offline partner bounds the state term by
-$M\OPT_{\rm grid}$. Also $E_q\le 2\OPT_{\rm grid}$. For a shorter
-prefix, append requests at the unused servers of any comparison
-injection of cost $D$. The appended pairs cost zero and future service
-costs are nonnegative. Thus at every such prefix
+At $t=q$ the empty pool contributes nothing to \eqref{eq:inv}.
+Pairing each $\bar g_L(r_j)$ with the price of its offline partner
+bounds the state term by
+$M\OPT_{\rm grid}$, and the interpolation cost satisfies
+$E_q\le2\OPT_{\rm grid}$. For a shorter prefix, any comparison
+injection of cost $D$ extends at zero additional cost by appending
+requests at the unused servers. Since further service costs are
+nonnegative, every such prefix satisfies
 \begin{equation}\label{eq:prefixcost}
                   C\le (M+2)D+2D_0+q/n .
 \end{equation}
-This is why one can restart from an injection without solving the
-earlier price problems again.
+In particular, on restarting we can pay for the initial injection
+without solving the earlier price problems again.
 
-\subsection{One response at a raised price}
+\subsection{A response to one price}
 
-For a request $r$ put $\mu'=\mu+\eta_r$ and write $B_t$ for the
-right side of \eqref{eq:inv}. Given a price $f$, take
-one unit $y\le A$ in increasing order of $\abs{i-r}+f(i)$ over sites
-$i$, breaking ties by site order. Write $d_r(y)=\langle y,\abs{\cdot-r}\rangle$
-and let $z$ be the last key used. Raise the price to
+For the next request $r$ write $\mu'=\mu+\eta_r$ and let $B_t$ denote
+the right side of \eqref{eq:inv}. Removing a unit $y\le A$ costs
+$d_r(y)=\langle y,\abs{\cdot-r}\rangle$ in travel and reduces the
+value of the remaining supply by $\langle y,f\rangle$. At a trial
+price $f$ the cheapest unit for these two costs together comes from
+the sites $i\in X$ in increasing order of $\abs{i-r}+f(i)$, with
+ties broken by site order.
+
+Let $z$ be the last value of $\abs{i-r}+f(i)$ used in the removal.
+Raising every smaller value to $z$ converts the cost of the chosen
+unit into a change in the value of the \emph{old} pool. The raised price
 \[
-                F(i)=\max\{f(i),z-\abs{i-r}\}.
+                F(i)=\max\{f(i),z-\abs{i-r}\}
 \]
-Both terms are $1$-Lipschitz. Strictly cheaper sites are exhausted
-and ties contribute zero to the increase. Thus
-$\langle A,F-f\rangle=z-d_r(y)-\langle y,f\rangle$, or
+is $1$-Lipschitz. All strictly cheaper sites are exhausted and ties
+contribute zero to the increase, so
+$\langle A,F-f\rangle=z-d_r(y)-\langle y,f\rangle$. Equivalently,
 \begin{equation}\label{eq:raise}
        \langle A-y,f\rangle-d_r(y)=\langle A,F\rangle-z .
 \end{equation}
-Select an old state maximizing $\langle\mu,g_L(F)\rangle$ in the support
-and form its child by \eqref{eq:freeze}. The response is the pair
-$(y,L')$, with affine payoff
+
+Because the old invariant holds at \emph{every} price, we can now
+use it at $F$. A maximizer $L$ of $\langle\mu,g_L(F)\rangle$ in the
+old support scores at least the average there. Its child $L'$ from
+\eqref{eq:freeze} preserves that score at $f$. Once the response
+$(y,L')$ is fixed, its payoff at a test price $u$ is the affine function
 \[
         V(u)=\langle A-y,u\rangle+\langle\mu',g_{L'}(u)\rangle-d_r(y).
 \]
-By \eqref{eq:raise} its value at $f$ is
+At $u=f$, the freezing identity and \eqref{eq:raise} turn this into
 \[
   \langle A,F\rangle+\langle\mu,g_L(F)\rangle
        +\langle\eta_r,g_L(F)\rangle-z .
 \]
-The selected score at \emph{the raised price} is at least the old
-average there. Domination gives
+By the choice of $L$ the first two terms sum to at least $B_t$.
+For the new request, domination gives
 $\langle\eta_r,g_L(F)\rangle\ge\langle\eta_r,F\rangle\ge z-e(r)$.
-Hence $V(f)\ge B_t-e(r)$. Evaluating an interpolated price here
-puts $e(r)$ outside the factor $M$ in \eqref{eq:prefixcost}.
+We obtain $V(f)\ge B_t-e(r)$, with no factor $M$ multiplying the
+interpolation error.
 
-For example, take $X=\{0,1,2\}$ with servers at $0,2$ and request $1$.
-At $f=0$ the price rises to $(0,1,0)$ and the left server is taken.
-Before any deletion the child's middle value is $1+u(1)$.
-The payoff $u(1)-u(0)$ vanishes at $f$ but can be $-1$ elsewhere.
-We must combine responses before committing to a removal.
-
-\subsection{Mixing, rounding and compression}
-
-Constants added to $u$ cancel from $V$. Normalize $u(x_0)=0$ and write
-$u=f_x$ for the price with consecutive slopes $x\in[-1,1]^d$.
-The slope coefficients of $V$ are tail sums of $A-y+\mu'P_{L'}$
-times the corresponding edge lengths. This signed mass has total zero.
-Its positive mass is at most $(q-t-1)+(t+1)=q$, and its negative mass
-is at most $q$. Thus the gradient has $\ell_1$ norm at most $qm\le R=nm$.
-
-Keep the pool on the $1/Q$ mesh. At a queried $x$, round each slope
-down to that mesh and use the resulting price for the response.
-The returned affine function at the original $x$ has value at least
-$B_t-e(r)-R/Q$. Only the affine function is evaluated at both points.
-We never differentiate the state selection or the tie rule.
-Use Lemma~\ref{lem:cuts} with $\rho=1/(64nR)$ to get an average
-payoff at least $B_t-e(r)-R/Q-4R\rho$ everywhere on the cube.
-
-Average the remaining pools $A-y$. Round their average cumulative
-masses $F_i$ down to multiples of $1/Q$, and difference to get $A'$.
-With $F_{-1}=0$ we have
+For the first request at $1$ between the two servers at $0$ and $2$,
+we have $\eta_1=(1/2,1/2)$ and $e(1)=1$. A trial price increasing
+from left to right selects the left server, and a decreasing one
+selects the right. In either case $F=f$ on the two sites, so the
+lift remains the identity. At a test price $u$ with
+$\delta=u(2)-u(0)\in[-2,2]$, the payoffs are
 \[
- 0\le\floor{QF_i}-\floor{QF_{i-1}}\le QA(x_i),
+          V_{\rm L}(u)=-1+\delta/2,\qquad
+          V_{\rm R}(u)=-1-\delta/2 .
 \]
-since $QA(x_i)$ is integral. The total is exact. Against a price or
-the distance to $r$, summation by parts bounds the error by $m/Q$,
-the maximum cumulative error times the sum of edge lengths.
-Take $A-A'$ and charge its actual cost. The total loss in this step is
-\[
-    R/Q+4R\rho+2m/Q\le (5+2/n)/(64n)<1/n.
-\]
-This proves \eqref{eq:inv} for the next prefix.
+Each falls to $-2$ at one end of the price interval, yet their
+average is identically $-1$, exactly the threshold $B_0-e(1)$.
+In higher dimensions we need to find such a mixture with only
+polynomially many price tests, allowing a small loss.
 
-To compress the children preserve the mean of the affine functions
-$x\mapsto\langle\mu',g_{L'}(f_x)\rangle$. Represent each by a column
-consisting of a leading one, its intercept and its $d$ coefficients.
-Insert the weighted columns one by one, keeping the positive support
-linearly independent. A dependence sums to zero in its coefficients
-by the first row, so has both signs. Move the weights along it until
-one first vanishes. Removing the zero entries restores independence,
-since the incoming column introduced at most one dependence. At most
-$d+2=p+1$ states remain per group per budget. Restoring a constant
-to the price adds the same multiple of $\mu'(X)$ to every function.
-The rounded pool and cost are common to all children. This is why the
-preserved average suffices even for children with different active sets.
+\subsection{One removal valid at every price}
 
-\section{An accuracy certificate from central cuts}\label{sec:cuts}
+Adding a constant to $u$ leaves $V$ unchanged, since the signed mass
+$A-y+\mu'P_{L'}$ has total zero. Thus we can normalize $u(x_0)=0$
+and parameterize $u=f_x$ by its consecutive slopes $x\in[-1,1]^d$.
+The coefficient of each slope is the corresponding edge length times
+the mass strictly to its right. Positive mass is at most
+$(q-t-1)+(t+1)=q$ and negative mass has magnitude at most $q$.
+Consequently the gradient has $\ell_1$ norm at most $qm\le R=nm$.
 
-The reverse pass below specializes the accuracy certificate of
-Nemirovski, Onn and Rothblum~\cite[\S4.3, Algorithm~4.2]{NOR}.
-We give the argument for a cube because we need rational directions,
-outward rounding and a lower bound on the total weight of productive
-queries. Only these queries return feasible matching decisions.
+The following lemma turns a guarantee at each queried point into
+one guarantee on the whole cube. Its proof in Appendix~\ref{sec:cuts}
+also gives the rational implementation used below.
 
 \begin{lemma}\label{lem:cuts}
 At each $x\in[-1,1]^d$ suppose an oracle returns an affine function
@@ -607,591 +667,715 @@ $O(d^2\log(2d/\rho))$ calls for $d\ge1$. One call suffices for $d=0$.
 The procedure need not know $B$.
 \end{lemma}
 
-\subsection{Forward cuts and a narrow direction}
+The pool lies on the $1/Q$ mesh. Rounding each queried slope down
+to this mesh keeps the response data rational. Although rounding can
+change which removal or state we choose, the gradient bound applies
+to the \emph{same} response evaluated at two points. The response
+found at the rounded price therefore has value at least
+$B_t-e(r)-R/Q$ at the original $x$. With $\rho=1/(64nR)$,
+Lemma~\ref{lem:cuts} gives a mixture with payoff at least
+$B_t-e(r)-R/Q-4R\rho$ everywhere.
 
-In dimension zero the domain is a point. Otherwise start with the
-ellipsoid $E(c,H)=c+H^{1/2}\mathbb B_2^d$ for $c=0$, $H=dI$.
-Its support function is $s_E(u)=u^\top c+\sqrt{u^\top Hu}$.
-If $c$ is outside the cube use a signed coordinate vector $v$ such
-that $v^\top(x-c)\le0$ throughout the cube. At a center in the cube
-make a productive query and let $v$ be its gradient. A zero gradient
-gives an immediate constant answer. Otherwise every point where this
-answer falls below $B$ is in the retained half $v^\top(x-c)\le0$.
-Enclose that half of $E$ in the next ellipsoid.
-
-For $d\ge2$, set $D=v^\top Hv$. The ideal update is
+Rounding the remaining masses site by site could change their sum.
+We therefore average the \emph{cumulative} mass of $A-y$ through
+site $x_i$ over the mixture, obtaining $F_i$. With $F_{-1}=0$,
+successive differences of $\floor{QF_i}/Q$ give a feasible pool $A'$
+because
 \[
- c_* = c-\frac{Hv}{(d+1)\sqrt D},\qquad
- H_* = \frac{d^2}{d^2-1}
-       \left(H-\frac{2(Hv)(Hv)^\top}{(d+1)D}\right).
+ 0\le\floor{QF_i}-\floor{QF_{i-1}}\le QA(x_i),
 \]
-In ball coordinates with the first axis along the transformed normal,
-the new center has first coordinate $-1/(d+1)$, with semiaxes
-$d/(d+1)$ in that direction and $d/\sqrt{d^2-1}$ transversely.
-For first coordinate $z\in[-1,0]$ and squared transverse norm at most
-$1-z^2$, the normalized squared norm is at most
-$1+2(d+1)z(z+1)/d^2\le1$. The log volume ratio is at most
-$-1/(d+1)+(d-1)/(2(d^2-1))=-1/(2(d+1))$ by $\log(1+a)\le a$.
-In dimension one bisect the interval exactly.
-
-The rounding below keeps the retained half enclosed and gives a volume
-ratio at most $\exp(-1/(4(d+1)))$. Unless a constant answer is found,
-take
+where the upper bound uses integrality of $QA(x_i)$. The last
+cumulative mass is an integer and remains exact. Summation by parts
+also bounds the error against any price, or against distance to $r$,
+by $m/Q$, the maximum cumulative error times the total length of
+the edges. Removing $A-A'$ and charging its actual cost thus incurs
+a total loss of at most
 \[
- T=8d(d+1)\ceil{\log_2(2d/\rho)}\quad\text{cuts}.
+    R/Q+4R\rho+2m/Q\le (5+2/n)/(64n)<1/n.
 \]
-Then $\sqrt{\det H_T}\le d^{d/2}\exp(-T/(4(d+1)))\le\rho^d$.
-Some diagonal pivot of $LDL^\top$ elimination on $H_T$ is at most
-$\rho^2$, since these positive pivots multiply to the determinant.
-By completing squares, that pivot is the minimum quadratic form on
-the corresponding coordinate vector plus a linear combination of its
-predecessors. The minimizing vector has one coordinate equal to one.
-Dividing by its largest absolute coordinate therefore gives a rational
-$w$ with $\|w\|_\infty=1$ and $\sqrt{w^\top H_Tw}\le\rho$ for rational
-data.
+Thus the new prefix stays within the allowance in \eqref{eq:inv}.
 
-\subsection{Reverse projections}
+The rounded pool and cost are common to all children. Even if their
+active sites differ, it suffices to preserve the mean of the affine
+functions $x\mapsto\langle\mu',g_{L'}(f_x)\rangle$. Restoring a
+constant to the price adds the same multiple of $\mu'(X)$ to each
+function.
 
-Run through \emph{all} cuts backwards for each of $w,-w$. At a cut
-with incoming ellipsoid $E(c,H)$ and output direction $u$, use
-\[
- \beta=\max\left\{0,\frac{u^\top Hv}{v^\top Hv}\right\},\qquad
- u_-=u-\beta v .
-\]
-Writing $H=B_0B_0^\top$, we recover the projection multiplier of
-\cite[\S4.3]{NOR} for $B_0^\top u,B_0^\top v$. We have
-\begin{equation}\label{eq:support}
-                s_E(u_-)+\beta v^\top c\le s_{\rm next}(u).
-\end{equation}
-Indeed if $\beta=0$ a maximizer is in the retained half. Otherwise
-$u_-^\top Hv=0$, so a maximizing displacement for $u_-$ lies on the
-cut plane. Use the center when $u_-=0$. This proves
-\eqref{eq:support} by enclosure alone.
+This observation limits the memory needed for the next request.
+We represent each function by a column with a leading one, its
+intercept and its $d$ coefficients. As weighted columns arrive, we
+keep those of positive weight linearly independent. Any dependence
+introduced by one new column is unique up to scale, and its coefficients
+sum to zero by the first row. Moving the weights along it until one
+first vanishes preserves the mean and the total weight. Deleting the
+zero entries restores independence and leaves at most $d+2=p+1$
+states per group per budget.
 
-For $x$ in the cube, $u_0^\top x\le s_{E_0}(u_0)$ at the start.
-Telescoping \eqref{eq:support} gives
-\[
- w^\top x\le s_{E_T}(w)+\sum_i\beta_i^+v_i^\top(x-c_i)
-\]
-and the analogous inequality for $-w$ with multipliers $\beta_i^-$.
-Only now discard the nonpositive terms from the box cuts.
-The two terminal supports sum to at most $2\rho$. Adding the inequalities
-at the same $x$ shows that the productive terms with weights
-$\beta_i^++\beta_i^-$ sum to at least $-2\rho$. Instead test each sign
-at its own maximizing cube corner. Each productive difference before
-weighting is at most $2R$, so their total weight $W_0$ satisfies
-\[
-             2\le2\|w\|_1\le 2\rho+2R W_0 .
-\]
-Thus $W_0\ge(1-\rho)/R$. Using $V_i(c_i)\ge B$ and normalizing
-the productive weights gives loss at most $2\rho/W_0\le4R\rho$.
+\section{The geometry of the affine lift}\label{sec:affine}
 
-\subsection{Outward rounding}
+In the two-site example of the Doob decomposition, all the predictable
+decrease occurs at one site. Sharing a centered increment stops the
+lifted values from moving farther apart. With many sites, the neighbors
+supplying these increments can themselves disappear. We must pay for
+changes of neighbors out of the accumulated slack and still control
+slopes deep inside a gap.
 
-For $d\ge2$ let $\kappa=1/(100d^2)$ and choose the largest dyadic
-power $e\le\kappa4^{-T-2}/(10d)$. One can also use any smaller
-dyadic mesh for containment. For the work and bit bounds we use
-the largest specified power. The same estimates apply with the
-current cut number in place of $T$ at each step, using the corresponding
-lower bound on the least eigenvalue. Approximate each coordinate of $c_*$
-within $e$ on this mesh. Round the entries of $(1+\kappa)^2H_*$
-symmetrically within $e$, then add $deI$. The perturbation before the
-addition has operator norm at most $de$. Since
-$H_*\succeq(d/(d+1))^2H$, the least ideal eigenvalue through step $T$
-is at least $4^{-T}$ by induction. Hence
-\[
- (1+\kappa)^2H_*\preceq H_{\rm next}\preceq(1+\kappa)^3H_*,
- \qquad \|H_*^{-1/2}(c_{\rm next}-c_*)\|_2\le\kappa .
-\]
-The lower bound gives enclosure by the triangle inequality.
-The log volume inflation is at most $3d\kappa/2\le1/(4(d+1))$.
-The largest eigenvalue grows by a factor at most four per cut.
-The reverse pass uses the recorded rational matrices and centers.
-This completes the proof of Lemma~\ref{lem:cuts}.\hfill$\square$
-
-\section{An affine lift on sparse sites}\label{sec:affine}
-
-We prove Lemma~\ref{lem:affine} along a chain of states. Two operations
-suffice. An \emph{innovation} changes the price argument from $f$ to
-$u$ and adds $P(u-f)$ to $g$. A \emph{drift} moves the price linearly
-from $F$ down to $f\le F$ while holding $g$ fixed. After a drift store
+\begin{proof}[Proof of Lemma~\ref{lem:affine}]
+Every state is reached along a finite chain, so we can work
+deterministically along one such chain. For a fixed state, changing
+the price argument from $f$ to $u$ adds $P(u-f)$ to $g$. We call
+this an \emph{innovation}. In the martingale application $f$ is the
+conditional mean and $u$ the observed price, but the lemma allows
+any trial price $u$. To form a child we evaluate the parent at $F$
+and move linearly down to $f\le F$ while holding $g$ fixed. The
+rows of $P$ may change during this \emph{drift}, so the new offset is
 \[
              b_{L'}=b_L+P_L F-P_{L'} f .
 \]
-This gives \eqref{eq:freeze}. Any price can be tested by appending one
-last innovation. There is no probability law in these operations.
+The offset enforces \eqref{eq:freeze}, and a final innovation tests
+the resulting state at an arbitrary price.
 
-\subsection{Active sites and fixed interpolation densities}
+\subsection{Active sites and their slacks}
 
-Put
+The construction starts with $g=f=0$, all sites active and $P$ the
+identity. On the active set we require the slacks $h_i=g(i)-f(i)$
+to be nonnegative and $K$-Lipschitz, where
 \[
- K=255,\qquad k=K+1=256,\qquad
- \tau=1/32,\qquad \lambda=1+\tau,\qquad c=29/32 .
+       K=255,\qquad K_+=K+1=256 .
 \]
-Use $J=2^{\ceil{\log_2(4096mM)}}$ for the parameters of the lemma.
-Initially $g=f=0$, all sites are active and $P$ is the identity.
-Maintain nonnegative $K$-Lipschitz slacks $h_i=g(i)-f(i)$ on the active
-set. An active site $i$ uses $P_i=\delta_i$, so innovations leave these
-slacks unchanged. In a drift they increase weakly. At the first equality
-$\abs{h_i-h_j}=K\abs{i-j}$ between consecutive active sites delete
-the one with greater slack. Clear ties from left to right, rechecking
-new neighbors, including at the endpoint of the drift. Restriction
-preserves the inequality. There are at most $p-1$ deletions along a chain.
-In this section $k$ denotes $K+1$, independently of the lower-bound
-index in Theorem~\ref{thm:main}. In particular $g$ is $k$-Lipschitz
-on the active sites throughout.
+An active row $P_i=\delta_i$ leaves its slack unchanged at innovations,
+and the slack can only increase during a drift. To control differences
+of slacks, at the first equality $\abs{h_i-h_j}=K\abs{i-j}$ between
+consecutive active sites we delete the one with greater slack from
+the active set. We resolve ties from left to right, checking new
+neighbors after each deletion, including at the end of the drift.
+Restriction preserves the Lipschitz inequality, so $g$ remains
+$K_+$-Lipschitz on the active sites throughout. At most $p-1$ sites
+can be deleted along a chain.
 
-An exterior site uses the nearest active site. A finite gap joins
-consecutive active sites. A direct linear interpolation can move too
-much. At site $1$ in a gap $[0,b]$ it puts mass $1/b$ at $b$.
-Doubling $b$ moves the row by transport cost one each time, while the
-nearest distance stays one. We keep the density away from the ends and
-hold it fixed through small enlargements.
+Outside the span of the active sites a row follows the nearest one.
+Between consecutive active sites it distributes its unit mass over
+the two endpoints. With linear interpolation at $1$ in $[0,b]$, doubling
+$b\ge2$ moves mass $1/(2b)$ from $b$ to $0$ and the same amount
+from $b$ to $2b$. The two moves cost one in total. To prevent such
+costs from accumulating, we leave a strip at each end free of density
+and keep the density fixed through small enlargements of the gap.
 
-The level of a gap of length $l$ is $\nu(l)$, computed
-by comparing with powers of $33/32$. Upon a merger, retain the rule of
-a constituent at the new level if there is one. There is at most one
-since $\lambda<2$. Otherwise start a fresh rule, as for each initial
-gap. Its \emph{base} $I=[a,b]$ has length $L=b-a$. While the rule
-persists the current endpoints $a'\le a$, $b'\ge b$ have
-$b'-a'<\lambda L$. Each original elementary edge $e$ joins consecutive
-sites of $X$ and has length $\abs e$.
+\subsection{An interpolation rule for a growing gap}
 
-Save the slopes $\sigma_e$ of $g$ on the base when the rule starts.
-Let $\theta_e$ be the fraction of $e$ in the core
-$[a+\tau L,b-\tau L]$, zero off the base. Set
+The width of an end strip will also determine how far a gap can
+grow before we change its interpolation rule. The constants are
+\[
+ \tau=1/32,\qquad \lambda=1+\tau,\qquad c=29/32,\qquad
+ J=2^{\ceil{\log_2(4096mM)}} .
+\]
+A finite gap of length $l$ has level $\ell_{\rm sc}(l)$, determined
+by successive powers of $\lambda$. When two gaps merge, a constituent
+at the level of the enlarged gap passes its rule to the new gap.
+There can be at most one such constituent since $\lambda<2$. If
+neither qualifies, the merger starts a fresh rule, as does each
+initial gap. The gap $I=[a,b]$ of length $L=b-a$ at the start of a
+rule is its \emph{base}. As long as the rule persists, the current
+endpoints satisfy $a'\le a$, $b'\ge b$ and $b'-a'<\lambda L$.
+
+An elementary edge $e$ of $X$ whose initial slope $\sigma_e$ under
+$g$ is close to either limit $\pm M$ should receive little of the
+next change in endpoint values. We therefore save the slopes on the
+base when the rule starts and weight each edge by the unused fraction
+of its squared slope bound. If $\theta_e$ is the fraction of $e$
+in the core $[a+\tau L,b-\tau L]$, taken as zero off the base, the
+weights and normalizing mass are
 \[
  w_e=1-\sigma_e^2/M^2,\qquad
  \widehat w_e=J^{-1}\floor{Jw_e},\qquad
  N=\sum_{e\subset I}\abs e\,\theta_e\widehat w_e .
 \]
-The row $P_x$ puts on $b'$ the cumulative integral from $a'$ to $x$
-of the edgewise density $\theta_e\widehat w_e/N$, and the balance on
-$a'$. The density is zero on added edges. At vertices the cumulative
-integral equals that of $\widehat w_e/N$ on the actual core up to $x$,
-including when a core boundary cuts a long edge. We will prove at
-every installation that
+The probability that $P_x$ gives to $b'$ is the integral from $a'$
+to $x$ of the density $\theta_e\widehat w_e/N$ on each edge, with
+the balance at $a'$. Added edges have zero density. At a vertex this
+integral is exactly the integral of $\widehat w_e/N$ over the portion
+of the core to its left, even if a core boundary cuts a long edge.
+
+At each fresh installation we will need the bounds
 \begin{equation}\label{eq:install}
  \abs{\sigma_e}<M,\qquad
  \sum_{e\subset I}\abs e(1-\widehat w_e)\le L/32,\qquad N\ge cL .
 \end{equation}
+The initial slopes vanish, so these bounds hold at the start. We
+induct on fresh installations. Just before the next one, all rules
+used so far satisfy \eqref{eq:install} at their respective starting
+times. Over this history we bound slope changes and then the movement
+of each row. The movement estimate yields domination and bounds the
+endpoint error in the energy calculation for each earlier rule.
+Summing the resulting energy increases will prove \eqref{eq:install}
+on the new base before we use any of its rows.
 
-\paragraph{What one rule can change.}
-Let $G$ be the current right minus left endpoint value of $g$.
-Write $G_0$ for its initial value and $D_0$ for the sum of its changes
-due to innovations alone. During enlargements the changes from
-replacing endpoints total at most $k(\lambda-1)L$ in absolute value,
-since old and new endpoints were active together. Drift keeps $g$
-fixed. Thus $\abs{G_0}\le kL$, $\abs G\le\lambda kL$ and
-$\abs{D_0}\le2\lambda kL$. Differencing successive rows gives the
-current slopes on the base as
+During one rule let $G$ be the value of $g$ at the right endpoint
+minus its value at the left, initially $G_0$. The endpoints themselves
+may move, so we separate the sum $\Delta G_{\rm inn}$ of the
+changes at innovations from changes due to replacement of endpoints.
+At each replacement the old and new endpoints were active together,
+so the sum of the absolute replacement changes is at most
+$K_+(\lambda-1)L$. Since a drift holds $g$ fixed,
+$\abs{G_0}\le K_+L$ and $\abs G\le\lambda K_+L$ imply
+$\abs{\Delta G_{\rm inn}}\le2\lambda K_+L$.
+Only innovations can change the slope on a given edge. Differencing
+consecutive rows and summing the innovations on a base edge gives
 \begin{equation}\label{eq:fixed}
  s_e=\sigma_e+\theta_e\widehat w_e u,\qquad
- u=D_0/N,\qquad \abs u\le (66/29)k<2.28k .
+ u=\frac{\Delta G_{\rm inn}}{N},\qquad
+ \abs u\le (66/29)K_+<2.28K_+ .
 \end{equation}
-Added edges keep their slopes for the rest of the rule. Since
-$\widehat w_e\le w_e$, we have
+On added edges the rows agree, so their slopes remain fixed. Since
+$\widehat w_e\le w_e$ and $M\ge12288K_+$, the distance from the
+squared slope limit satisfies
 \begin{equation}\label{eq:wall}
   1-s_e^2/M^2\ge w_e(1-2\abs u/M-u^2/M^2)
                 \ge (1-1/1024)w_e>0 .
 \end{equation}
-Between a base and the next fresh base containing it, each rounded
-weight on the old base therefore changes by at most
+In particular the rounded weight on an old base edge changes by at
+most
 \begin{equation}\label{eq:weightchange}
-                 2(2.28)k/M+1/J\le\varepsilon=1/2048 .
+                 2(2.28)K_+/M+1/J\le\varepsilon=1/2048
 \end{equation}
-If a different rule is inherited in the meantime, those old edges
-acquire zero density and remain frozen until a fresh rule starts.
-These estimates require only \eqref{eq:install} for rules already used.
+between that installation and the next fresh base containing the edge.
+Indeed, both slope magnitudes are below $M$, and if another rule is
+inherited in the meantime the old edge has zero density until the next
+fresh installation. These estimates use only \eqref{eq:install} for
+rules already in force.
 
 \subsection{Movement of a row}
 
-For equal masses write $W$ for minimum transport cost on the line.
-It is the integral of the absolute cumulative imbalance. That much
-mass must cross each cut and increasing-order transport attains all
-cut bounds together. Pairing by a coupling shows that integrals of
-a Lipschitz function differ by at most its Lipschitz constant times $W$.
+For equal masses on the line let $W$ denote the minimum transport
+cost. It equals the integral of the absolute cumulative imbalance,
+since that much mass must cross each cut and increasing-order transport
+attains all cut bounds together. By integrating against a coupling,
+the difference of the two integrals of a Lipschitz function is at
+most its Lipschitz constant times $W$ in absolute value.
 
-Fix a site $x$ and a stopping instant. Let $D$ be its final distance
-to the active set. We claim
+For a site $x$ we must pay for every change of row and, at the end,
+for comparing the last row with $\delta_x$. Even if one endpoint
+travels very far, the distance to the nearer one suffices. More
+precisely, if $D$ is the distance from $x$ to the active set at an
+arbitrary stopping instant, we claim
 \begin{equation}\label{eq:row}
   \sum_{\rm deletions} W(P_x^-,P_x^+)+W(P_x^{\rm final},\delta_x)\le16D .
 \end{equation}
-If $x$ is still active the claim is immediate. Reflect if needed so
-a nearest final site is on the left. Let $l,r$ be distances to the
-nearest active sites on the two sides, both zero while $x$ is active.
-They are nondecreasing, and $l$ ends at $D$. Let $p$ temporarily denote
-the probability on the right, initially zero. If the right side
-disappears, freeze $r$ for this calculation and put $p=0$.
+An active $x$ has always used $\delta_x$ and incurs no cost.
+Otherwise, after reflection if necessary, a nearest final site
+lies on the left. Let $l,r$ be the distances to the nearest active
+sites on the two sides, both zero while $x$ is active. The distances
+are nondecreasing and $l$ ends at $D$. We denote by $\pi$ the
+probability on the right, initially zero. If the right side disappears
+we set $\pi=0$ and freeze $r$ for this movement calculation.
 
-At a change, primes refer to new values. Move probability between the
-old endpoints first, then move the endpoints. The cost is at most
+At a deletion, with primes denoting new values, moving probability
+between the old endpoints before moving the endpoints themselves
+costs at most
 \[
-               (1-p')\Delta l+p'\Delta r+(l+r)\abs{p'-p}.
+       (1-\pi')\Delta l+\pi'\Delta r+(l+r)\abs{\pi'-\pi}.
 \]
-Add the change in $(1-p)l+pr$ and sum. This includes the final return
-to $\delta_x$. Using
-$(1-p')\Delta l-l\Delta p=\Delta l-\Delta(pl)$ and dropping the
-nonpositive terminal term bounds the left side of \eqref{eq:row} by
+Adding the change in $(1-\pi)l+\pi r$ includes the final return to
+$\delta_x$ when we sum. The identity
+$(1-\pi')\Delta l-l\Delta\pi=\Delta l-\Delta(\pi l)$ leaves a
+nonpositive terminal term, so the left side of \eqref{eq:row} is at
+most
 \begin{equation}\label{eq:moveaff}
-        2\left[D+\sum p'\Delta r+\sum(l+r)(p'-p)_+\right].
+        2\left[D+\sum \pi'\Delta r+\sum(l+r)(\pi'-\pi)_+\right].
 \end{equation}
-For a finite gap with current base length $L$,
-$p\le(l/L-\tau)_+/c$ by the core length to the left, also on
-extensions. Since $r\le\lambda L$, right endpoint sums give
+For a finite gap with base length $L$, the amount of core to the
+left of $x$ gives $\pi\le(l/L-\tau)_+/c$, also on extensions.
+As $l\le D$ and $r\le\lambda L$, a right endpoint sum for a
+nonincreasing function bounds the first sum by
 \[
- \sum p'\Delta r\le
+ \sum \pi'\Delta r\le
  \int_0^\infty\min\{1,(\lambda D/t-\tau)_+/c\}\,dt
  =\frac{33}{29}\log(30)D .
 \]
-The breakpoints are $\lambda D/(c+\tau)$ and $\lambda D/\tau$.
+The two breakpoints are $\lambda D/(c+\tau)$ and $\lambda D/\tau$.
 
-For the last sum of \eqref{eq:moveaff} record the first entry of $x$
-into the interior of a finite gap at each successive level.
-Within a record the probability is fixed. Let $L_i$ be the base length
-and $z_i$ the left distance \emph{at entry}. In an ordinary entry a new
-base is formed. In an inherited entry $x$ lies in an extension, possibly
-on its boundary. A left extension gives $p_i=0$ and $z_i\le\tau L_i$,
-a right extension $p_i=1$ and $z_i\ge L_i$. The same convention applies
-at the first deletion of $x$. For $p_{i+1}>p_i$ we show
+The second sum in \eqref{eq:moveaff} charges only increases of
+probability on the right. Within one level the fixed density keeps
+$\pi$ constant after $x$ enters the interior of a finite gap.
+We record the first such entry at each successive level, writing
+$L_i$ for the base length, $z_i$
+for the left distance \emph{at entry} and $\pi_i$ for the probability.
+An ordinary entry starts a new base. At an inherited entry $x$ lies
+in an extension, possibly on its boundary, so all the core mass lies
+on one side of $x$. The following alternatives apply even at the
+first deletion of $x$.
+\[
+ \begin{array}{c|cc}
+   &\pi_i&\text{left distance at entry}\\ \hline
+   \text{left extension}&0& z_i\le\tau L_i\\
+   \text{right extension}&1& z_i\ge L_i .
+ \end{array}
+\]
+The estimate we need for each increase $\pi_{i+1}>\pi_i$ is
 \begin{equation}\label{eq:records}
- cL_i(p_{i+1}-p_i)\le z_{i+1}-z_i+\tau(L_{i+1}-L_i)+\varepsilon L_i .
+ cL_i(\pi_{i+1}-\pi_i)\le z_{i+1}-z_i+\tau(L_{i+1}-L_i)+\varepsilon L_i .
 \end{equation}
 
-If the new base is inherited from the left of $x$, the old full gap
-is swallowed in added length at most $\tau L_{i+1}$. Hence
+If the new base is inherited from the left of $x$, the entire old
+gap lies in added length at most $\tau L_{i+1}$. Hence the increase
+in left distance alone suffices, since
 $z_{i+1}-z_i\ge(1-\tau)L_{i+1}\ge cL_i$. Inheritance from the right
-cannot increase $p$. If the old entry was in a left extension and
-the new one is ordinary, new unnormalized mass left of $x$ is at most
-$(z_{i+1}-\tau L_{i+1})_+\le z_{i+1}-z_i$. Use $N_{\rm new}\ge cL_{i+1}$.
-An old right extension starts at one.
+sets the probability to zero. If only the old entry was
+inherited, it must have been in a left extension, since a right
+extension starts at probability one. The new unnormalized mass left
+of $x$ is then at most
+$(z_{i+1}-\tau L_{i+1})_+\le z_{i+1}-z_i$, and the new denominator
+is at least $cL_{i+1}$.
 
-For two ordinary entries the old base is inside the new one. Let $A,B$
-denote old unnormalized core masses to the left and right of $x$,
-and $A',B'$ the new masses. Then
+For two ordinary entries the new base contains the old one. With
+$A,B$ the old unnormalized core masses on the left and right of
+$x$, and $A',B'$ the new masses, the change from $\pi=\pi_i$
+to $\pi'=\pi_{i+1}$ satisfies
 \[
- N_{\rm old}(p'-p)=(1-p')(A'-A)+p'(B-B').
+ N_{\rm old}(\pi'-\pi)=(1-\pi')(A'-A)+\pi'(B-B').
 \]
-The gain in core length on the left is at most $z_{i+1}-z_i$ and
-the loss on the right at most $\tau(L_{i+1}-L_i)$. Indeed the right
-endpoint moves outwards, the new core starts before $x$ and the old
-core ends after $x$ for a positive change. On the common portions
-\eqref{eq:weightchange} costs at most $\varepsilon L_i$ in total.
-This proves \eqref{eq:records}.
+A positive change means that the new core starts before $x$ and the
+old core ends after it. As the endpoints move outwards, the gain in
+core length on the left is at most $z_{i+1}-z_i$ and the loss on the
+right at most $\tau(L_{i+1}-L_i)$. On the common portions the weight
+change costs at most $\varepsilon L_i$ in total by
+\eqref{eq:weightchange}. Together these give \eqref{eq:records}.
 
-At the first deletion the old length is zero. Losing the right endpoint
-cannot increase $p$. At the last positive increase the new base
-has length $L_*\le D/\tau$ since positive probability requires
-$l\ge\tau L_*$. Through that record the preceding base lengths sum
-to at most $33L_*$ by summing the upper boundaries of the strictly
-increasing geometric bins. The two monotone increments on the right of
-\eqref{eq:records} each sum to at most $D$. The old \emph{full} length
-multiplying the change in \eqref{eq:moveaff} is at most $\lambda L_i$.
-Thus the last sum there is at most
-$(\lambda/c)(2+33\varepsilon/\tau)D$, also valid if it is empty.
-Since $\log(30)<7/2$,
+The initial deletion has old length zero, and losing the right
+endpoint cannot increase its probability. At the last positive
+increase the new base has length $L_*\le D/\tau$, since positive
+probability requires $l\ge\tau L_*$. The preceding base lengths sum
+to at most $33L_*$ by summing the upper boundaries of their strictly
+increasing geometric bins. The two monotone increments on the right
+of \eqref{eq:records} each sum to at most $D$. As the old \emph{full}
+length in \eqref{eq:moveaff} is at most $\lambda L_i$, the last sum
+there is bounded by $(\lambda/c)(2+33\varepsilon/\tau)D$, also valid
+when there is no increase. Substitution and $\log(30)<7/2$ give
 \[
  2\bigl[1+(33/29)(7/2+2+33\cdot32/2048)\bigr]<16,
 \]
-proving \eqref{eq:row}.
+as required in \eqref{eq:row}.
 
 \subsection{Paying for movement by drift}
 
-Let $C_x$ be the cumulative integral of $P_x\,dh$ on deletion-free
-drift pieces, with $dh$ the vector of active slack increments.
-The difference $g(x)-P_x f$ increases by that payment, stays fixed
-at innovations and loses at most the row movement at a deletion.
-Comparing the last row with $\delta_x$ by \eqref{eq:row} gives
+Each row earns slack from the active sites it follows. Let $C_x$ be
+the cumulative integral of $P_x\,dh$ over the deletion-free pieces of
+drift, where $dh$ is the vector of active slack increments. The
+difference $g(x)-P_x f$ increases by this amount during drift, stays
+fixed at innovations and loses at most the transport cost of the row
+at a deletion. Comparing the final row with $\delta_x$ by
+\eqref{eq:row} gives
 \begin{equation}\label{eq:dom}
                         g(x)-f(x)\ge C_x-16D .
 \end{equation}
+Nonnegativity of $C_x$ settles the case $D=0$. For $D>0$ we need
+to collect at least $16D$ from the active neighbors, each weighted
+by its probability in the row. Counting only the nearer side risks missing
+the increase that forced the farther site to disappear. Allowing
+more distant sites captures more drift at the expense of a weaker
+lower bound on their row probabilities. We will integrate these
+bounds over the distance ratio.
 
-The case $D=0$ is immediate. For $b\in\{8,6,5,4\}$ count increases on the left when $l\le br$
-and on the right when $r\le bl$. Here missing sides have infinite
-distance. While $x$ is active count both copies. A counted finite
-side has probability at least
+For a threshold $3\le b\le10$ we count increases on the left when
+$l\le br$ and on the right when $r\le bl$. From now on a missing
+side has infinite distance and contributes no increases. While $x$
+is active both sides count. Each counted side has row probability
+at least
 \[
                        q_b=\frac{33/(b+1)-3}{29}.
 \]
-For the left side the probability integrates the core to the right of
-$x$. With full gap length $L+a$, $a\le\tau L$, the available tail length
-is at least $(L+a)/(b+1)-a-\tau L$, or the entire core if $x$ precedes
-it. For fixed loss of weight $s$, placing it in the tail is worst.
-The ratio of tail minus $s$ to core minus $s$ decreases with $s$.
-Using $s=L/32$ in both terms and $a=\tau L$ yields $q_b$. The other
-side is symmetric. A lone side has probability one, and at an active
-site the two copies can share a unit since $2q_4\le1$.
+Indeed, the probability on the left equals the normalized core mass
+to the right of $x$. In a gap of length $L+\delta$ with
+$0\le\delta\le\tau L$, the condition $l\le br$ implies
+$r\ge(L+\delta)/(b+1)$. At most $\delta+\tau L$ of this distance
+lies beyond the right end of the core. The tail to the right of $x$
+therefore has length at least $(L+\delta)/(b+1)-\delta-\tau L$,
+with the entire core available if $x$ precedes it.
 
-Cap the values $l+h_{\rm left}/K$ and $r+h_{\rm right}/K$ at the
-\emph{fixed terminal} distance $D$ and call the results $P_*,Q_*$.
-A missing side has capped value $D$. Both values start at zero and
-end at $D$. Lipschitz slack gives
-$P_*\le Q_*+2l$ and $Q_*\le P_*+2r$. When a finite side moves out,
-its value increases by between zero and twice the distance increment.
-Deletion preserves the minimum. Before capping this is the minimum of
-distance to $x$ plus scaled slack over all active sites by Lipschitzness
-on each side. The tight neighbor is at least as good as the deleted
-site by the triangle inequality.
+If the weight loss on the core is $s$, the probability is smallest
+when all that loss falls in the tail. The ratio of tail length
+minus $s$ to core length minus $s$ decreases with $s$. Thus the
+worst bounds allowed by \eqref{eq:install} and the growth of the
+gap, namely $s=L/32$ and $\delta=\tau L$, give
+\[
+ \frac{(1+\tau)/(b+1)-2\tau-1/32}{1-2\tau-1/32}=q_b .
+\]
+Reflection handles the right side. A lone side has probability one,
+and at an active site the two copies can share the unit mass since
+$2q_3=21/58<1$.
 
-\paragraph{Tracing the last uncounted increase.}
-Let $T_b$ be the sum of counted positive drift increments of the
-capped values. We claim
+To see how much drift a threshold captures, we measure progress
+towards the \emph{fixed terminal} distance $D$ by
+\[
+ L_x^*=\min\{D,l+h_{\rm left}/K\},\qquad
+ R_x^*=\min\{D,r+h_{\rm right}/K\},
+\]
+with value $D$ on a missing side. Both values rise from zero to $D$,
+and the cap frees us from counting any further drift on a side
+once it reaches $D$. The Lipschitz bound on active slacks gives
+$L_x^*\le R_x^*+2l$ and $R_x^*\le L_x^*+2r$. When a neighbor moves
+out by $z$, its scaled slack changes by at most $z$. The value on
+that side therefore increases by an amount in $[0,2z]$.
+
+The smaller of the two values is unchanged by deletion. Indeed, before
+truncation it is the minimum of distance to $x$ plus scaled slack over
+all active sites, since on each side the nearest site attains that
+side's minimum. The neighbor responsible for a deletion has slack
+smaller by $K$ times the distance between the pair. By the triangle
+inequality it is at least as good a minimizer as the deleted site.
+
+The minimum thus rises entirely by drift, some of which may occur
+on a side too far away to count. If $T_b$ is the sum of the counted
+drift increments of the two truncated values, we claim that
 \begin{equation}\label{eq:Tb}
                    T_b\ge(1-2/(b-1))D.
 \end{equation}
-Split each deletion-free drift also where either value first reaches
-its cap. Take right endpoints of positive subpieces before any
-simultaneous deletion. There are finitely many such subpieces on
-a finite chain. With no uncounted increase, follow the minimum. Otherwise take the
-last uncounted positive increase, say on the left, ending at $v$
-before any deletion. Here $r(v)<l(v)/b<D/b$, since the increasing
-value was below its cap. Subsequently the minimum increases by at most
-the counted amount. Bound the minimum at $v$ by $Q_*(v)$ and trace
-the right value back to its last uncounted positive increase ending
-at $u$, or to the start. The right side is finite on this stretch.
-Writing $T_b(u,v]$ for its available counted total gives
+Here the loss comes from tracing the nearer side backwards from the
+last missed increase. Each change of side costs at most twice the
+shorter distance, and these distances decrease geometrically in
+reverse time.
+
+Splitting each deletion-free drift at the times the values reach
+their caps leaves finitely many pieces. We record each increase at
+the end of its piece, before any simultaneous deletion. If every
+increase counts, following the minimum gives $D\le T_b$. Otherwise
+we may suppose by reflection that the last uncounted positive
+increase was on the left, ending at $v$. Since the left value was
+below its cap during this increase, $r(v)<l(v)/b<D/b$.
+
+After $v$ the minimum grows by at most the counted amount. At $v$
+it is at most $R_x^*(v)$, so it suffices to trace the right value
+backwards. We stop at the end $u$ of its last uncounted positive
+increase, or at the start if there was none. The right side stays
+finite on this stretch. All its drift after $u$ counts, and its jumps
+cost at most twice the increase in $r$. Writing $T_b(u,v]$ for the
+counted total on the stretch, we obtain
 \[
  \begin{aligned}
- Q_*(v)&\le Q_*(u)+T_b(u,v]+2(r(v)-r(u))\\
-       &\le P_*(u)+T_b(u,v]+2r(v).
+ R_x^*(v)&\le R_x^*(u)+T_b(u,v]+2(r(v)-r(u))\\
+         &\le L_x^*(u)+T_b(u,v]+2r(v).
  \end{aligned}
 \]
-At the start both values vanish. Otherwise $l(u)<r(u)/b\le r(v)/b$.
-Interchange sides and repeat on disjoint stretches. The distance
-charges sum to at most $2D\sum_{j\ge1}b^{-j}$, proving \eqref{eq:Tb}.
-
-As $b$ ranges over $8,6,5,4$ in order, the counted sets shrink. The
-corresponding probabilities are $2/87$, $12/203$, $5/58$ and $18/145$.
-Weight each $T_b$ by the
-increase $\Delta q_b$ over the preceding probability, starting from zero.
-The total coefficient on each side is at most its probability, and
-capping can only reduce drift. Thus
+If $u$ is the start, both values vanish there and the estimate
+is complete. Otherwise the uncounted right increase at $u$ implies
+$l(u)<r(u)/b\le r(v)/b$, allowing us to switch back to the left.
+At successive switches the distances satisfy
 \[
-  C_x/K\ge\sum_b\Delta q_b\,T_b
-    \ge D\sum_b\Delta q_b(1-2/(b-1))=9D/140 .
+ r(v)<D/b,\qquad l(u)<D/b^2,\qquad r(u')<D/b^3,\quad\ldots
 \]
-Since $255\cdot9/140>16$, \eqref{eq:dom} proves domination.
+where $u'$ is the next earlier switch if one is needed. The counted
+time intervals are disjoint, and the finite backward traversal ends
+at the start. Thus $D\le T_b+2D\sum_{j\ge1}b^{-j}=T_b+2D/(b-1)$,
+which is \eqref{eq:Tb}.
 
-We also need an endpoint estimate. The difference $g(x)-P_xg$ starts
-at zero, is unchanged at innovations and between deletions, and changes
-at deletion by at most $kW(P_x^-,P_x^+)$ since both rows use old active
-sites. Transport the final row via $\delta_x$ to either endpoint $a$
-of the current gap. Using \eqref{eq:row} and $D\le\abs{x-a}$ gives
+Between deletions a side gains at most $dh/K$ from drift at its
+active endpoint, so any one threshold gives $C_x/K\ge q_bT_b$.
+The two factors in this estimate favor opposite ends of the range.
+The probability bound vanishes at $b=10$, while the lower bound
+in \eqref{eq:Tb} vanishes at $b=3$. Even the best single threshold
+in this estimate falls short of $16D$. In the variable $t=1/(b+1)$
+we have
+\[
+ q_b=\frac{33}{29}\left(t-\frac1{11}\right),\qquad
+ 1-\frac{2}{b-1}=\frac{1-4t}{1-2t},
+ \qquad \frac1{11}\le t\le\frac14 .
+\]
+Since $1-2t\ge1/2$ and the product of the distances from $t$ to
+the two endpoints is at most a quarter of the squared interval
+length, $Kq_b(1-2/(b-1))\le (66K/29)(1/4-1/11)^2<16$.
+
+\begin{samepage}
+Each increment, however, has its own distance ratio. The values of
+$t$ for which it counts form an initial interval, possibly empty.
+For instance, when $l,r$ are positive and finite the left side
+counts precisely when $t\le r/(l+r)$. If the interval ends at
+$t_*$, its length times $33/29$ is exactly $q_{(1-t_*)/t_*}$,
+at most the row probability on that side. This also covers
+an active $x$, since the two copies together use
+at most $2q_3$. Integrating the finite sum of counted increments
+and then applying \eqref{eq:Tb} yields
+\[
+ \frac{C_x}{K}
+ \ge \frac{33}{29}\int_{1/11}^{1/4}T_{(1-t)/t}\,dt
+ \ge \frac{33D}{29}\int_{1/11}^{1/4}\frac{1-4t}{1-2t}\,dt
+ \ge \frac{49}{696}D .
+\]
+For the last inequality, $1/(1-2t)\ge11/9$ and the integral of
+$1-4t$ is $49/968$. Thus $C_x\ge(4165/232)D>16D$, which pays for
+the entire row movement in \eqref{eq:dom}.
+\end{samepage}
+
+For the energy estimate we also need to compare $g(x)$ with the
+lifted value at a gap endpoint. The same movement bound applies
+to $g(x)-P_xg$, which starts at zero. Each innovation adds the same
+amount to $g(x)$ and $P_xg$, and both stay fixed during drift
+between deletions. At a deletion the old and new rows
+are supported on the old active set, so the change has magnitude at
+most $K_+W(P_x^-,P_x^+)$. For either current endpoint $a$, both the
+final row and $\delta_a$ are supported on active sites. Hence
+$\abs{P_xg-g(a)}\le K_+W(P_x,\delta_a)$. We may bound the latter
+transport distance by $W(P_x,\delta_x)+\abs{x-a}$ without assuming
+any slope bound at $x$ itself. Summing over deletions and using
+\eqref{eq:row} with $D\le\abs{x-a}$ yields
 \begin{equation}\label{eq:endpoint}
-                 \abs{g(x)-g(a)}\le17k\abs{x-a}.
+                 \abs{g(x)-g(a)}\le17K_+\abs{x-a}.
 \end{equation}
-This holds also for the linear interpolation between sites by convexity.
-It need not bound the individual slopes inside the gap by $17k$.
+By convexity the same estimate holds for the linear interpolation
+between sites. It controls differences measured from an endpoint
+but gives no such bound on individual slopes in the interior.
 
-\subsection{A signed energy estimate and the order of induction}
+\subsection{A signed energy estimate}
 
-For $\abs s<M$ put
-$\mathcal E(s)=-(M^2/2)\log(1-s^2/M^2)$. We prove that a rule,
-at any time in its lifetime, incurs on its base at most
+The choice of interpolation weight suggests the potential. Ignoring
+rounding in \eqref{eq:fixed}, a slope $\sigma$ changes by
+$\theta w(\sigma)u$, where $w(\sigma)=1-\sigma^2/M^2$. We want the
+first-order energy change to be $\theta\sigma u$, because the sum of
+these signed slopes weighted by core lengths is an endpoint difference.
+We are thus led to solve $\mathcal E'(\sigma)w(\sigma)=\sigma$
+with $\mathcal E(0)=0$, which gives
+\[
+     \mathcal E(s)=-\frac{M^2}{2}\log(1-s^2/M^2),\qquad \abs s<M .
+\]
+For each installed rule, at any time during its lifetime, we will show
 \begin{equation}\label{eq:affenergy}
        \sum_{e\subset I}\abs e\,(\mathcal E(s_e)-\mathcal E(\sigma_e))
-                    \le\frac{11}{4}k^2L .
+                    \le\frac{11}{4}K_+^2L .
 \end{equation}
-The charge covers all innovations during that rule. The logarithm is
-used only in the proof.
+A single application of this estimate will cover every innovation
+during the rule. The logarithm enters only the analysis.
 
-First consider a rule already installed. The factor in
-\eqref{eq:wall} is paid once over the whole lifetime. Each edge occurs
-in a base at most once per level. Since $\lambda^{23}>2$, there are
-at most $1+23\log_2 m$ such levels. Starting with slope zero and using
-$(1-1/1024)^{23}\ge1/2$, we have $w_e\ge1/(4m)$ whenever a slope is
-saved. Consequently
+The expansion of the logarithm requires a rounding error small
+relative to the weight itself. The factor in \eqref{eq:wall} applies
+once over an entire lifetime, and each edge belongs to a base at
+most once per level. A base has length at least one and at most
+the diameter of $X$, which is at most $m$. Since $\lambda^{23}>2$,
+there are at most $1+23\log_2 m$ such levels.
+Starting at slope zero and using $(1-1/1024)^{23}\ge1/2$ gives
+$w_e\ge1/(4m)$ whenever a slope is saved. Thus rounding down by
+at most $1/J$ gives the relative error bound
 \[
              0\le1-\widehat w_e/w_e\le4m/J\le1/(1024M).
 \]
-Suppress the edge index and write $v=\theta(\widehat w/w)u$.
-Then $s=\sigma+wv$ and
+For the expansion on a single edge, it is convenient to absorb
+the relative error into $v=\theta(\widehat w/w)u$ and write the
+new slope as $s=\sigma+wv$. Factoring $w$ out of $1-s^2/M^2$
+then gives
 \[
  \mathcal E(s)-\mathcal E(\sigma)
      =-(M^2/2)\log(1-z),\qquad z=(2\sigma v+wv^2)/M^2 .
 \]
-By \eqref{eq:fixed} and $M\ge12288k$, $\abs z<1/1000$.
-The series tail after the linear term is at most
-$z^2/(2(1-\abs z))\le0.501z^2$. It follows that
+Since $\abs v\le\abs u$, \eqref{eq:fixed} and $M\ge12288K_+$
+imply $\abs z<1/1000$. The series tail after the linear term is
+bounded above by
+$z^2/(2(1-\abs z))\le0.501z^2$. Separating the linear term in $u$
+from the rounding and quadratic errors gives
 \[
  \mathcal E(s)-\mathcal E(\sigma)
- \le \sigma\theta u+\frac{k}{256}\abs u+
+ \le \sigma\theta u+\frac{K_+}{256}\abs u+
       \left(\frac{w}{2}+1.01\frac{\sigma^2}{M^2}+0.001\right)
          \theta^2u^2 .
 \]
-Indeed the linear rounding error is at most $\abs u/1024$ and
+Indeed the linear rounding error is at most $\abs u/1024$, and
 $0.2505(2a+2.28/12288)^2\le1.01a^2+0.001$ for $0\le a=\abs\sigma/M\le1$.
 In the length-weighted sum the quadratic coefficient is at most
 $N/2+0.04L$ by $\theta^2\le\theta$, \eqref{eq:install} and
 $1.01/32+0.001+1/(2J)<0.04$.
 
-\paragraph{Cancellation at the final endpoints.}
-The signed sum $\sum_e\abs e\,\sigma_e\theta_e$ is the starting
-difference of the linearly interpolated $g$ between the core ends.
-By \eqref{eq:endpoint} at installation it differs from $G_0$ by at
-most $34\tau kL$. The endpoint replacements in \eqref{eq:fixed}
-give $\abs{G_0+Nu}\le(1+2\tau)kL$. Keep the negative quadratic term
-in the identity
+The remaining linear term is where the signs of the slopes matter.
+The sum
+$\sum_e\abs e\,\sigma_e\theta_e$ is the difference of the initial
+linearly interpolated $g$ between the two ends of the core. By
+\eqref{eq:endpoint} at installation, it differs from $G_0$ by at most
+$34\tau K_+L$. At the other end of the calculation, the current
+endpoint bound and the cost of replacing endpoints give
+$\abs{G_0+Nu}\le(1+2\tau)K_+L$ by \eqref{eq:fixed}. To exploit this
+bound we combine the main linear and quadratic terms in the form
 \[
        G_0u+Nu^2/2=(G_0+Nu)u-Nu^2/2 .
 \]
-With $v_*=\abs u/k$, the energy increase divided by $k^2L$ is at most
+Since $N\ge cL$, the negative term absorbs the remaining quadratic
+error. With $v_*=\abs u/K_+$, the energy increase divided by $K_+^2L$
+is at most
 \[
  (1+36\tau+1/256)v_*-(c/2-0.04)v_*^2
    \le \frac{(1+36\tau+1/256)^2}{4(c/2-0.04)}<\frac{11}{4}.
 \]
-An absolute bound on each starting slope would lose this cancellation.
+Taking absolute values edge by edge would have lost the endpoint
+difference and with it this cancellation.
 
-\paragraph{Installing the next rule.}
-When a fresh base $I$ forms, all preceding bases meeting its edges
-lie inside it, at lower levels, with disjoint interiors at each level.
-Indeed, adjacent gaps merge and any constituent of the new level keeps
-its rule. Sum \eqref{eq:affenergy} once per preceding base, through
-the merger instant for any still open constituent. Added edges were
-frozen while on extensions.
+\subsection{Installing the next rule}
 
-For an elementary edge $e\subset I$, no base containing it has level
-below $\nu(\abs e)$. Thus the sum of the lengths of all preceding
-bases inside $I$, counting each base once, is at most
+When a fresh base $I$ forms, all previous bases meeting its edges
+lie inside it, at strictly lower levels and with disjoint interiors
+at each level. Indeed, gaps merge only with neighbors, and any
+constituent already at the new level would have kept its rule. The
+energy bound \eqref{eq:affenergy} can therefore be summed once per
+earlier base, up to the merger instant for constituents still in use.
+Edges in extensions contributed no change while frozen.
+
+A count starting at the smallest gap in $X$ would depend on the
+spread of the sites. Each elementary edge $e\subset I$, however,
+first appears at its own level $\ell_{\rm sc}(\abs e)$. Charging
+each earlier base to its edges bounds the total length of those
+bases by
 \[
-       \sum_{e\subset I}\abs e\,(\nu(L)-\nu(\abs e))\le L D(X).
+ \sum_{e\subset I}\abs e\,
+       \bigl(\ell_{\rm sc}(L)-\ell_{\rm sc}(\abs e)\bigr)\le L D(X).
 \]
-This bound weights a long sequence of nested intervals by their actual
-lengths. It charges no scale smaller than an edge to that edge.
-Telescoping from zero initial energy bounds the saved energy on $I$
-by $(11/4)k^2 L D(X)$. Since $\mathcal E(s)\ge s^2/2$ and
-$D(X)<23(1+j(X))$, the hypothesis on $M$ gives
+Telescoping from zero initial energy bounds the energy saved on $I$
+by $(11/4)K_+^2 L D(X)$. Since $\mathcal E(s)\ge s^2/2$ and
+$D(X)<23(1+j(X))$, the choice of $M$ implies
 \[
  \frac1L\sum_{e\subset I}\abs e(1-\widehat w_e)
-       \le\frac{11k^2D(X)}{2M^2}+\frac1J
+       \le\frac{11K_+^2D(X)}{2M^2}+\frac1J
        \le\frac{11\cdot23}{2\cdot64^2}+\frac1{4096}<\frac1{32}.
 \]
-Dropping both end strips leaves $N\ge cL$.
+After removing the two end strips of length $\tau L$ each, we still
+have $N\ge cL$.
 
-In chronological order the initial rules use zero slopes. A merger
-uses only earlier charges, with no change to $g$. An innovation first
-gives strict slope control by \eqref{eq:wall} for installed rules.
-Movement and \eqref{eq:endpoint} use weight comparisons only between
-rules already installed. The signed estimate then bounds each current
-charge from its saved slopes. Drift without deletion never changes
-slopes and exterior edges receive constant innovations. This closes
-the induction through ties and arbitrary final innovations.
-Together with domination it proves Lemma~\ref{lem:affine}.\hfill$\square$
+For the remaining strict inequality in \eqref{eq:install}, the
+slopes start at zero and stay fixed during drift. At innovations,
+\eqref{eq:wall} keeps slopes on existing bases strictly below $M$
+in magnitude, while edges in extensions and exterior edges receive
+equal increments at both ends. All three bounds therefore hold
+when the new rule starts. This argument applies to each deletion in
+the prescribed order even when several occur at the same instant.
+With the induction complete we may end the chain with any trial
+price. The slope bound and \eqref{eq:dom} give the two assertions
+of Lemma~\ref{lem:affine}.
+\end{proof}
 
-\paragraph{Lifting on arbitrary finite subsets of the line.}
-For a singleton use the same state update with the identity row.
-Otherwise translate the left endpoint to zero and divide both
-distances and prices by the minimum gap. Take $m$ to be the ceiling
-of the new diameter and compute $j$ on the rescaled set. The estimates above need only that each elementary
-length lies in $[1,m]$ and allow real endpoints throughout. The common state construction following
-Lemma~\ref{lem:affine} now applies. Scaling prices back preserves the
-Lipschitz bound, and the gap proportions are unchanged. Thus the
-martingale loss is $O(\sqrt{1+\mathcal H(X)})$ on any such set.
-The algorithm below uses only integer sites for its affine states.
+\subsection{Lifting on arbitrary finite subsets of the line}
+
+The geometric estimates require only that elementary gaps have
+length at least one and that the diameter be at most $m$. For two
+or more real sites we translate the left endpoint to zero and divide
+both distances and prices by the minimum gap. With $m$ the ceiling
+of the rescaled diameter and $j$ computed on the rescaled set, the
+construction applies unchanged. The common state argument after
+Lemma~\ref{lem:affine} then gives a martingale. Scaling back preserves
+its Lipschitz bound, and the gap proportions never changed. By
+\eqref{eq:levelcount} the loss is $O(\sqrt{1+\mathcal H(X)})$,
+proving the upper bound in Theorem~\ref{lem:lift}. For a singleton
+the identity row suffices throughout.
 
 \section{Real coordinates and virtual matchings}\label{sec:budget}
 
-A second, simpler grid policy improves the constants for moderate $h$.
-We first give its analysis. Both grid policies will use the same
-reduction to arbitrary real coordinates.
+The lift works at real coordinates, but the computation of fractional
+decisions in Section~\ref{sec:oracle} uses an integer grid. A second
+grid policy, based on a binary partition, gives a smaller constant
+over a wide range of input sizes. We analyze it first and then show
+how either policy can serve real requests without knowing the eventual
+optimum. In what follows
+$g=\ceil{\log_2 a}$ and $h=\ceil{\log_2 n}$.
 
-\subsection{A randomly shifted binary partition}
+\subsection{A randomly shifted binary partition}\label{sec:binary}
 
-Write $s=\ceil{\log_2 m}$. Draw one uniform integer offset in
-$\{0,\ldots,2^s-1\}$. Use nested half-open cells with this offset
-and lengths $2^s,2^{s-1},\ldots,1$. Add a root at depth zero for
-$[0,m]$, which meets at most two top cells. Aggregate repeated
-coordinates. A local demand uses its own child up to capacity and
-sends excess to the sibling. Mass entering from outside a node splits
-equally between the children until one runs out, then uses the other.
-Equivalently send a request up from its leaf until filled, routing
-each spill down the sibling subtree as external mass.
+A single random translation lets us compare separations in a binary
+tree with distance on the line. For $s=\ceil{\log_2 m}$ the translation
+is a uniform integer in $\{0,\ldots,2^s-1\}$. All levels use this same
+offset for the nested half-open cells of lengths
+$2^s,2^{s-1},\ldots,1$. The root at depth zero covers $[0,m]$, which
+meets at most two top cells, and repeated coordinates share a leaf.
 
-For a full input let $I_j$ be the total demand served outside its
-depth-$j$ cell and $D_j$ the sum of positive final demand deficits
-over those cells, relative to initial supply. Let $X_j$ be the total
-flow between siblings at depth $j$. Then $I_0=0$ and
+A request first uses the supply at its leaf. Any unsatisfied demand
+travels up the path to the root, taking as much as possible from each
+sibling subtree it encounters. Within such a subtree the incoming
+mass is external to both children. It divides equally between them
+until one runs out, after which the other takes the balance.
+
+To compare the online and offline costs, we count demand crossing
+cell boundaries on a full input. At depth $j$ let $I_j$ be the
+total demand served outside its own cell. Every matching must send
+at least $D_j$ units outside, where $D_j$ is the sum over cells of
+the positive part of final demand minus initial supply. If $X_j$ is
+the flow between siblings at depth $j$, then $I_0=0$ and
 \[
              I_j=I_{j-1}+X_j,\qquad X_j\le D_j+I_{j-1}/2.
 \]
-In each parent only the first exhausted child can send demand across
-and it cannot have previously served its sibling. Up to exhaustion its
-external intake is at most half the parent's external intake. Its
-unserved local demand is bounded by its positive deficit plus this
-intake, also for an initially empty child or simultaneous exhaustion.
-Summing gives the inequality.
+To see the inequality, in each parent only the first exhausted child
+can send demand across. It cannot previously have served its sibling,
+and up to exhaustion it has received at most half the parent's external
+intake. Thus its unsatisfied local demand is at most its positive
+deficit plus this intake. The argument also covers initially empty
+children and simultaneous exhaustion.
 
-Charge a pair where it first separates. The parent diameter is at most
-$W_j=2^{s+2-j}$ for $1\le j\le s+1$. Since these weights halve,
+A pair first separated at depth $j$ costs at most the parent diameter
+bound $W_j=2^{s+2-j}$ for $1\le j\le s+1$. Since these weights halve,
+summing the recurrence and then the bound for $X_j$ gives
 \[
  \sum_j W_j I_j\le\sum_j W_jD_j+\tfrac34\sum_j W_j I_j,\qquad
  \sum_j W_j X_j\le2\sum_j W_j D_j .
 \]
-Offline pairs separated at depth $j$ carry at least $D_j$ mass.
-For an integer pair at distance $z$ the probability of separation
-is at most $2z/W_j$ by uniformity modulo the cell length. Taking
-expectations proves the grid bound $4(s+1)\OPT_{\rm grid}$.
-Completing a comparison injection at its unused servers gives the
-same estimate for every fixed prefix. Only the marginal offset at
-each depth is needed. We use the \emph{same} offset for all groups
-and all budgets. Their inputs and lifetimes depend only on the
-request sequence and servers, so linearity of expectation applies.
+For a fixed offline matching, a pair at integer distance $z$ is
+separated at depth $j$ with probability at most $2z/W_j$, by
+uniformity modulo the cell length. Thus $\E[W_jD_j]\le2\OPT_{\rm grid}$
+at each depth. Summing over depths yields expected cost
+at most $4(s+1)\OPT_{\rm grid}$. Completing a comparison injection at
+its unused servers gives the same estimate for each fixed prefix.
+Only the marginal distribution of the offset at each depth entered
+the proof. Since the input determines group membership and budget
+lifetimes, we may share the \emph{same} offset across all groups and
+budgets and add their expected costs.
 
-\subsection{One budget and the two size parameters}
+\subsection{How a budget determines the grid}\label{sec:grid}
 
-Let $b_t$ be the minimum cost of injecting the first $t$ requests into
-the original labels, with $b_0=0$. It is nondecreasing. For the sorted
-prefix $u_1\le\cdots\le u_t$ and sorted servers, compute
+An upper bound $B$ on the current prefix optimum tells us which
+servers can serve a request and how finely we must round coordinates.
+To track this optimum, let $b_t$ be the minimum cost of injecting the
+first $t$ requests into the original labels. The sequence starts at
+$b_0=0$ and is nondecreasing. For sorted requests $u_1\le\cdots\le u_t$
+and sorted servers, uncrossing lets us either skip the last server
+or match it to the last request. The resulting recurrence is
 \[
  D(i,j)=\min\{D(i,j-1),\,D(i-1,j-1)+\abs{u_i-s_j}\}
 \]
-with $D(0,j)=0$ and $D(i,j)=+\infty$ for $j<i$. Uncrossing pairs on
-the line justifies the skip or match choice. This gives $b_t=D(t,n)$
-in $O(n^2)$ work including sorting. Backtracking gives an optimal
-injection, with ties resolved in a fixed order. While $b_t=0$ match at the exact
-site, possible by multiplicities.
+with $D(0,j)=0$ and $D(i,j)=+\infty$ for $j<i$. Computing
+$b_t=D(t,n)$ takes $O(n^2)$ work including sorting, and backtracking
+with fixed ties gives an optimal injection. While $b_t=0$, the
+multiplicities allow an exact match at every arrival.
 
-Consider a virtual computation of budget $B>0$ run only on prefixes
-with $b_t\le B$. Group consecutive servers across gaps at most $2B$.
-Extend each group interval by $B$ on each side. The resulting intervals
-are disjoint, and a group of $q$ labels has width at most $2qB$.
-Every comparison edge in an optimal injection has length at most $B$,
-so each request belongs to its serving group's interval and its group
-never has more than $q$ requests.
+A virtual matching with budget $B>0$ serves only prefixes with
+$b_t\le B$. It groups consecutive servers across gaps of length at
+most $2B$ and extends each group interval by $B$ on either side.
+The extended intervals are disjoint, and an interval for $q$ labels
+has width at most $2qB$. Every edge of an optimal prefix injection
+has length at most $B$, so each request lies in the extended interval
+of the group that serves it. In particular, no such group receives
+more than $q$ requests.
 
-Round down from the left endpoint of each extended interval with mesh
-$\Delta=B/(2^{23}n)$. The indices lie between zero and
-$2^{24}qn\le m$. Each group runs for at most $q$ arrivals, using
-the \emph{global} $n,m,Q$, $s$, $R=nm$, $\rho=1/(64nR)$ and
-accuracy $1/n$. In particular the common pool mesh does not depend on
-$q$ or $B$. The binary policy uses the rounded requests directly.
+Within each interval we round down from its left endpoint with mesh
+$\Delta=B/(2^{23}n)$. The resulting indices lie between zero and
+$2^{24}qn\le m$. Although each group serves at most $q$ arrivals, it
+uses the global parameters $n,m,Q,s$, $R=nm$, $\rho=1/(64nR)$ and
+accuracy $1/n$. In particular all groups and budgets share the same
+pool mesh.
 
-For the affine policy take $X$ to be just the rounded supply sites.
-Process each rounded request at its own grid coordinate using the
-weights $\eta_r$ of Section~\ref{sec:oracle}. Set $M,J$ separately
-in each group. By \eqref{eq:levelcount}, $M\le M_g$ since $p\le a$.
-In \emph{both} policies resolve all removals at a rounded site in a
-fixed order of the remaining original labels.
+The binary policy uses rounded requests directly. For the affine
+policy the set $X$ consists of exactly the rounded supply sites.
+Each rounded request is served at its own grid coordinate, with
+prices evaluated using $\eta_r$ from Section~\ref{sec:oracle}.
+The group determines its own $M,J$, with $M\le M_g$ by
+\eqref{eq:levelcount} since $p\le a$. Both policies resolve removals
+at a rounded site in a fixed order of remaining original labels.
 
-\paragraph{Starting a budget.}
-Before its first service a binary computation privately replays all
-earlier requests. An affine computation instead takes an optimal
-injection of that earlier prefix on the real line. In each group
-use its assigned labels, subtract them from supply and initialize
-\eqref{eq:inv} with the corresponding rounded injection. No affine
-query is made for a past request. This initialization has no effect
-on the labels already assigned to earlier requests.
+When we change budgets, the new grid must account for requests
+already served. The binary computation does so by privately replaying
+them. For the affine computation, \eqref{eq:inv} lets us avoid those
+price queries. We start from an optimal real injection of the earlier
+prefix, remove the assigned labels in each group and initialize the
+invariant with the rounded injection. Both methods leave the physical
+assignments intact.
 
-At a served prefix with $b=b_t\le B$, round the optimal comparison
-injection and restrict it to each group. Rounding both ends down
-changes an edge length by at most $\Delta$. Hence the comparison
-costs summed over groups, in real units, are at most $b+n\Delta$.
-The same bound applies to the initial injections since the earlier
-optimum is at most $b$. Write $M_{\max}$ for the largest local $M$
-in this budget. Equation~\eqref{eq:prefixcost} sums the grid
-errors to at most $\sum q/n=1$ grid unit. Returning to the original
-labels adds at most $n\Delta$. Thus the expected costs through the
-prefix, including the initial assignments, are bounded by
+At a served prefix with $b=b_t\le B$, rounding both ends down changes
+the length of a comparison edge by at most $\Delta$. Thus the rounded
+optimal injections, restricted to their respective groups, cost at most
+$b+n\Delta$ in real units altogether. The same bound applies to the
+initial injections by monotonicity of $b_t$. For the affine policy
+the errors $q/n$ in \eqref{eq:prefixcost} sum to one grid unit over
+the groups. Returning to the original labels costs at most another
+$n\Delta$. With $M_{\max}$ the largest local $M$ in the budget, the
+expected costs including initialization are therefore bounded by
 \begin{equation}\label{eq:virtual}
  \begin{aligned}
  \text{binary}\quad &4(s+1)(b+n\Delta)+n\Delta,\\
@@ -1199,26 +1383,39 @@ prefix, including the initial assignments, are bounded by
  \end{aligned}
 \end{equation}
 
-\subsection{Sixteen simultaneous budgets}
+\subsection{Sixteen simultaneous budgets}\label{sec:rotation}
 
-At the first positive $b_t$ create budgets $b_t,2b_t,\ldots,2^{15}b_t$.
-Initialize each new computation on the earlier prefix as above. Subsequently, for the list $d,2d,\ldots,2^{15}d$,
-update before serving the new arrival as follows.
+When the optimum outgrows a budget, the new computation can require
+a completely different pool of unused servers. Averaging several
+computations spreads the cost of replacing one pool over all of
+them. Sixteen successive powers of two give the factor $5/4$ proved
+in Section~\ref{sec:implementation} while keeping the largest budget
+within a factor $2^{16}$ of the current optimum.
+
+At the first positive $b_t$ the list of budgets is
+$b_t,2b_t,\ldots,2^{15}b_t$. Each new computation starts on the
+earlier prefix as above. On subsequent arrivals, if the current list
+is $d,2d,\ldots,2^{15}d$, the following update precedes service.
 \begin{itemize}
- \item If $b_t>2^{16}d$, expire the whole list and start afresh at $b_t$.
- \item Otherwise, while $b_t$ exceeds the smallest budget, expire that
- budget and append twice the current largest, with the same initialization rule.
+ \item If $b_t>2^{16}d$, the whole list expires and a new list starts
+ at $b_t$.
+ \item Otherwise, as long as the smallest budget is below $b_t$, it
+ expires and we append twice the current largest budget, with the same
+ initialization rule.
 \end{itemize}
-In the second case the first appended budget already covers $b_t$.
-Even at equality $b_t=2^{16}d$ there are at most sixteen replacements.
-Expired positive budgets at least double in order and are each below
-the final optimum, so they sum to at most $2\OPT$. After service the
-largest budget is at most $2^{16}b_t$. This holds at the last served
-prefix of each computation as well.
+In the second case the first appended budget already covers $b_t$,
+so even equality $b_t=2^{16}d$ requires at most sixteen replacements.
+Expired positive budgets at least double in order and each is below
+the final optimum. They therefore sum to at most $2\OPT$ on any fixed
+input ending at the prefix under consideration.
 
-Hence at each such prefix $n\Delta\le b/128$. Using $s\le2h+24$ in
-\eqref{eq:virtual}, the corresponding expected costs are at most $Lb$
-for the respective choices
+After a full restart the largest budget is $2^{15}b_t$. After a
+rotation it is $2^{16}$ times the last budget removed, which was
+below $b_t$. Without a replacement the bound $2^{16}b_t$ persists
+by monotonicity. Thus $n\Delta=B/2^{23}\le b/128$ at each service,
+including the last one before a budget expires.
+Substitution in \eqref{eq:virtual} with $s\le2h+24$ bounds expected
+cost by $Lb$ with the respective values
 \begin{equation}\label{eq:costs}
  \begin{aligned}
  L_{\rm tree}&=4(2h+25)\tfrac{129}{128}+\tfrac1{128},\\
@@ -1228,590 +1425,992 @@ for the respective choices
 
 \section{Irrevocable assignments on the original labels}\label{sec:implementation}
 
-A change of budget can alter every virtual choice in the past. We use
-transport to compare the remaining pools, then turn each service into
-a single contiguous deletion. The deletion preserves the meaning of
-the original labels under a common random shift.
+The virtual matchings can disagree about which labels are still free.
+The distance between their average pool and a single ordered pool
+will pay for this disagreement. We remove a contiguous unit from the
+ordered pool at each arrival, so that one random offset suffices to
+choose an unused label on every step.
 
-\subsection{A potential for service and replacement}
+\subsection{Transport during service and replacement}
 
-Write $V$ for the average remaining virtual pool and $A$ for the
-ordered fractional pool to be rounded. Both start with the original
-labels. During the zero-cost prefix use sixteen identical exact policies.
-Use $W(A,V)$ as potential. At service, let $w$ be the average virtual
-unit removed. Couple $A$ to $V$ in increasing order and choose the
-unit $z$ of $A$ coupled to $w$, taking the required mass from the
-coupled entries of each virtual label in order. The residual coupling
-is feasible, so
+We measure the discrepancy by $W(A,\bar A)$, where $A$ is the
+ordered fractional pool to be rounded and $\bar A$ the average
+remaining virtual pool. Both start with the original labels. During
+the zero-cost prefix we may regard the virtual matchings as sixteen
+copies of the same exact matching.
+
+For a request $r$, let $w$ be the average virtual unit removed.
+We couple $A$ in increasing order to $\bar A$ just before service.
+Taking the required mass from the coupled entries of each virtual
+label in order identifies a unit $z$ of $A$ paired with $w$. The
+remaining coupling is feasible, so the triangle inequality on the
+removed mass gives
 \[
-             d_r(z)+W(A-z,V-w)\le d_r(w)+W(A,V).
+        d_r(z)+W(A-z,\bar A-w)\le d_r(w)+W(A,\bar A).
 \]
-Put ties at $r$ on the left. Replace $z$ by the contiguous unit $y$
-made of a suffix on the left with the same left mass as $z$ and a
-prefix on the right with the balance. On either side, ordered pairing
-puts each piece of $y$ between the corresponding piece of $z$ and $r$.
-Thus $d_r(y)+W(y,z)\le d_r(z)$. The cumulative imbalance formula gives
-$W(A-y,A-z)=W(y,z)$. By the triangle inequality,
+
+The pieces of $z$ may be scattered, but bringing them closer to $r$
+can pay for making the removal contiguous. On each side of $r$,
+counting ties on the left, we take the nearest mass of the same
+size as the part of $z$ on that side. The resulting unit $y$ consists
+of a suffix on the left and a prefix on the right. Ordered pairing
+places each piece of $y$ between the corresponding piece of $z$ and
+$r$, whence
+$d_r(y)+W(y,z)\le d_r(z)$. The cumulative imbalance formula gives
+$W(A-y,A-z)=W(y,z)$. The saving in service cost thus pays for
+the change in potential, giving by the triangle inequality
 \begin{equation}\label{eq:service}
-             d_r(y)+W(A-y,V-w)\le d_r(w)+W(A,V).
+        d_r(y)+W(A-y,\bar A-w)\le d_r(w)+W(A,\bar A).
 \end{equation}
 
-When replacing one computation, couple the old and new remaining
-pools. Their distance equals that of their used pools, since both
-started from the same supply. Coupling the used pools through the
-common past requests bounds their distance by the sum of their prefix
-costs. Averaging couplings with the unchanged computations gives a
-potential increase of at most one sixteenth of this sum. This includes
-the first replacement of the exact policies.
+When a budget expires, $\bar A$ changes even before the next service.
+To bound the resulting increase in potential we extend the configuration
+distance comparison of Antoniadis, Coester, Eli\'a\v{s}, Polak and
+Simon~\cite{ACEPS} to fractional pools. The old and new computations
+start from the same supply, so the cumulative imbalances of their
+remaining pools are the negatives of those of their used pools.
+The two transport distances are therefore equal. Coupling the used
+pools through the common past requests bounds this distance by the
+sum of the two prefix costs. Averaging this coupling with the identity
+couplings for the unchanged computations bounds the increase by one
+sixteenth of that sum. The same comparison covers the first replacement
+of the exact policies.
 
-For computation $i$ let $C_i$ include all costs through its last service
-and let $R_i$ be the part spent on earlier requests at initialization,
-whether by replay or by an injection. Summing \eqref{eq:service}, the service
-term multiplied by sixteen is $\sum_i(C_i-R_i)$. Replacements add at
-most $\sum_i R_i+\sum_{i\ {\rm expired}}C_i$ in the same units.
-The initialization terms cancel. The final potential is nonnegative.
-Each of the sixteen survivors therefore counts once and each expired
-computation twice. The last $b$ of an expired computation is at most
-its expired budget. Using \eqref{eq:costs} at these input-determined
-prefixes and summing expired budgets gives
+For computation $i$ let $C_i$ be its cost through its last service,
+including the amount $R_i$ spent on earlier requests at initialization
+by replay or injection. The service inequalities charge only
+$C_i-R_i$, while the replacement introducing $i$ charges $R_i$ once.
+Thus all initialization terms cancel. Summing \eqref{eq:service}
+with the replacement bounds, starting from potential zero and
+dropping the nonnegative final potential, gives
+\[
+ \begin{aligned}
+ 16\cost_{\rm frac}
+ &\le \sum_i(C_i-R_i)+\sum_i R_i+\sum_{i\ {\rm expired}} C_i\\
+ &=\sum_{i\ {\rm surviving}} C_i+2\sum_{i\ {\rm expired}} C_i .
+ \end{aligned}
+\]
+The sixteen survivors each count once. The last prefix optimum of an
+expired computation is at most its budget, and the expired budgets
+sum to at most $2\OPT$. The input alone determines these prefixes,
+so we may apply \eqref{eq:costs} to each term and obtain
 \begin{equation}\label{eq:factor}
        \E\cost_{\rm frac}\le\frac{16+2\cdot2}{16}L\OPT
                                  =\tfrac54 L\OPT .
 \end{equation}
-No physical assignment has been replayed. For a prefix ending with
-$b_t=0$ the exact services alone give the claim.
+All replays concern virtual pools only. For a prefix ending at $b_t=0$
+the physical matches are exact and the bound holds directly.
 
 \subsection{A common mesh and a single shift}
 
-Affine removals have denominator dividing the same $Q$ in all groups.
-In the binary policy a node at depth $j$ has remaining capacity in
-multiples of $2^{-j}$. To see the inductive step, at a parent on the
-request path let $U$ be the child containing the request and $V'$ its
-sibling. With pre-request capacities the spill to $V'$ equals
+The affine removals all have denominator dividing $Q$. For the binary
+policy the corresponding fact is that a node at depth $j$ has
+remaining capacity in multiples of $2^{-j}$. Indeed, at a parent on
+the request path, let $U$ contain the request and let $V'$ be its
+sibling. In terms of pre-request capacities the spill to $V'$ is
 \[
                 \min\{\operatorname{cap}(V'),(1-\operatorname{cap}(U))_+\}.
 \]
-This is in the children's quantum. The amount taken from a path node
-is its capacity capped at one. Off the path an external amount in
-the node's quantum splits equally, clipped at the child capacities,
-so the child amounts are again in their quantum. Induction from the
-initial integral supply gives denominator dividing $2^{s+1}$ at leaves.
+This is a multiple of the children's mesh size, as is the amount
+taken from a path child, its capacity capped at one. Off the path,
+an external amount in the parent's mesh splits equally, clipped at
+the child capacities, so the parts again lie on the children's mesh.
+Induction from integral supply gives denominator dividing $2^{s+1}$
+at the leaves.
 
-Consequently the following common denominator
+The average pool, the ordered coupling, its splits and the contiguous
+removals therefore have a common denominator
 \[
  Q^*=\begin{cases}
         16\cdot2^{s+1}&\text{for binary partitions},\\
         16Q&\text{for affine prices}
       \end{cases}
 \]
-suffices for the average, the ordered coupling, all splits and the
-contiguous units. These operations use only sums, differences and
-minima after averaging. A common quantile offset also appears in
-the rounding of line $k$-server configurations by Dehghani et
-al.~\cite[\S5.1, Lemmas~10--11 and Theorem~12]{DEL}. Here each removed
-unit must select an unused original label.
+since after averaging we use just sums, differences and minima.
+A common quantile offset also appears in the rounding of line
+$k$-server configurations by Dehghani et al.~\cite[\S5.1,
+Lemmas~10--11 and Theorem~12]{DEL}. Here the mark selected at each
+step must still belong to an unused original label.
 
-Lay out the sorted labels as consecutive half-open unit intervals.
-Independently draw $U$ uniformly on
-$\{0,1/Q^*,\ldots,1-1/Q^*\}$. Mark $U,U+1,\ldots,U+n-1$, recording
-each mark's original label. Every prescribed deletion $[a,a+1)$
-contains exactly the mark $U+\ceil{a-U}$. Assign its label and close
-the gap by shifting the suffix left by one. The surviving marks still
-form a unit lattice with the same offset and remain on their original
-labels. A used label may retain fractional mass but has no mark left.
+We lay out the sorted labels as consecutive half-open unit intervals.
+An independent offset $\xi$ is drawn uniformly from
+$\{0,1/Q^*,\ldots,1-1/Q^*\}$. Each of the marks
+$\xi,\xi+1,\ldots,\xi+n-1$ carries the label of its initial interval.
+A prescribed deletion $[\gamma,\gamma+1)$ contains exactly the mark
+$\xi+\ceil{\gamma-\xi}$. The algorithm assigns its label and closes the gap
+by shifting the suffix left by one. The surviving marks still form
+a unit lattice with the same offset and stay on their original labels.
+A used label may retain fractional mass, but its only mark is gone.
 
-For the fixed input, conditional on all virtual randomness the fractional
-trajectory is independent of $U$. The relative position $(U-a)\bmod1$
-is uniform on the mesh. Each deleted piece supplies the mark with
-probability equal to its length, so \eqref{eq:factor} holds for the
-physical matching as well. Previously observed labels can reveal
-information about $U$. We make no conditional guarantee against
-adaptive requests.
+For example, the equal mixture for the request at $1$ between $0$
+and $2$ removes half of each label. In the ordered pool this is
+$[1/2,3/2)$, which contains the left mark for $\xi\ge1/2$ and the
+right mark otherwise. Rounding the mixture thus recovers the fair
+coin of the introduction. This calculation illustrates the affine
+rule, although at $n=2$ the policy of Section~\ref{sec:policy}
+chooses the simpler deterministic rule.
 
-\section{One algorithm and its running time}\label{sec:work}
+For any fixed input, conditional on the virtual randomness, the
+fractional trajectory is independent of $\xi$. Hence $(\xi-\gamma)\bmod1$
+is uniform on the mesh, and each deleted piece supplies the mark
+with probability equal to its length. Summing the expected service
+costs transfers \eqref{eq:factor} to the physical matching. Observed
+labels can reveal information about $\xi$, so the argument gives no
+conditional guarantee against adaptive requests.
 
-\subsection{Choice at initialization}
+\section{The competitive bounds}\label{sec:bounds}
 
-For $a=1$ take unused labels in order. Otherwise choose the least
-of the three bounds
+Both grid policies now give irrevocable assignments. Because the
+constant in the affine bound is large, we compare it with the binary
+bound and the classical deterministic prefix bound before play.
+The crossover to the affine policy is of theoretical interest only.
+The point to check in Section~\ref{sec:geometry} is that this choice
+based on counts alone preserves the guarantee for the actual gaps.
+
+\subsection{Explicit bounds for placements and capacities}\label{sec:explicit}
+
+For $a\ge2$ recall that $g=\ceil{\log_2 a}$ and $h=\ceil{\log_2 n}$.
+Let $k=\floor{\log_2(a+1)}$ and, for $j\ge0$, define
 \[
-     2n-1,\qquad U(h)=\tfrac54 L_{\rm tree},\qquad V_g=\tfrac54 L_{\rm aff}
+ V_j=\tfrac54\left((M_j+4)\tfrac{129}{128}+\tfrac2{128}\right)
 \]
-before the first request, resolving ties from left to right. All three
-are rational and can be compared exactly. Here $g=\ceil{\log_2 a}$.
-The last two bounds follow from \eqref{eq:costs} and \eqref{eq:factor}.
+with $M_j$ as in \eqref{eq:rates}. For every placement $S$ of the
+prescribed positive integer capacities, the explicit bounds are
+\[
+       \max\{2,\sqrt{\mathcal H(S)}/34\}
+             \le \rho(S)\le C\sqrt{1+\mathcal H(S)}
+\]
+where one may take $C=85\,000\,000$. In the worst case over placements,
+\[
+ \max\{2,\sqrt{6(k+2)}/8\}\ \le\ \rho(\mathbf c)\ \le\
+ \min\{V_g,20651\sqrt h,\ 68h^{7/8},\ 47h^{9/10}\}.
+\]
+All upper bounds hold simultaneously in expectation on every fixed
+prefix for the policy in Section~\ref{sec:policy}.
+Section~\ref{sec:lower} proves the lower bounds, the second already
+at equal spacing. Since
+$\mathcal H(S)\le\log_2(a-1)$, these inequalities give all three
+orders in Theorem~\ref{thm:main}, taking $a=n$ with unit capacities
+for the worst-case lower bound in $n$.
 
-\paragraph{The first option.}
-Keep a private optimal prefix injection whose label set grows by
-one. Compare the old injection with any new optimum by alternating
-paths on labeled requests and servers. The component of the new request
-ends at a previously unused label. On components off that path one
-may restore the old injection without increasing the new cost, since
-any improvement there would have improved the old optimum. Thus an
-optimum exists using exactly the old labels and one extra. Find such a
-label by trying each unused label and computing the sorted matching
-on the resulting set. Only the extra label is taken physically.
-For any minimizing choice its alternating path connects the new request
-to this label, bounding their distance by $b_t+b_{t-1}$. Summing gives
-at most $(2n-1)\OPT$.
+\subsection{The online policy}\label{sec:policy}
 
-\paragraph{Uniform bounds in terms of $n$.}
-The following split is only for the analysis. For $h=1$ the first
-option costs at most three times optimum. For $2\le h\le5$ the factor
-is at most $63$, below all three bounds in $h$.
+The algorithm orders the labels by position, breaking ties by input
+order. With one site it assigns them in that order throughout.
+Otherwise the first step below is performed once before play, and
+each arrival begins at the second step.
 
-Set $H_*=2^{22}$. On $6\le h\le H_*$ use
+\begin{enumerate}
+\item \emph{Choice of rule.} The algorithm compares the deterministic,
+binary and affine guarantees
+\[
+     2n-1,\qquad U(h)=\tfrac54 L_{\rm tree},\qquad V_g=\tfrac54 L_{\rm aff},
+\]
+and chooses the first minimum. In either randomized branch the
+ordered pool $A$ starts with all labels and the offset $\xi$ is
+uniform on the $1/Q^*$ mesh in $[0,1)$. The binary branch also
+draws one independent partition offset shared by all groups and
+budgets.
+
+\item \emph{Prefix optimum.} On arrival of $r_t$ the algorithm computes
+$b_t$ as in Section~\ref{sec:grid}. The deterministic rule assigns
+the first unused label whose addition to the labels already used
+gives sorted matching cost $b_t$. In either randomized branch, if
+$b_t=0$ the algorithm removes the last unit at $r_t$ from $A$ and
+assigns its label. Only a randomized branch with $b_t>0$ proceeds
+to the remaining steps.
+
+\item \emph{Budgets.} At the first positive $b_t$, or if $b_t$ exceeds
+$2^{16}$ times the smallest budget, the list starts anew at
+$b_t,2b_t,\ldots,2^{15}b_t$. Otherwise each budget below $b_t$ in
+turn is replaced by twice the current largest, as in
+Section~\ref{sec:rotation}. Each new budget $B$ separates groups
+at gaps longer than $2B$ and uses mesh $B/(2^{23}n)$. On these
+grids the binary rule privately replays the first $t-1$ requests
+and the affine rule initializes from an optimal real injection of
+that prefix. Neither operation changes $A$.
+
+\item \emph{Virtual service.} We denote by $\bar A$ the average
+virtual pool after any replacements and before service. In each
+budget only the group whose extended interval contains $r_t$ serves
+the rounded request. The binary rule follows the tree of
+Section~\ref{sec:binary}.
+The affine rule mixes the price responses of Section~\ref{sec:oracle}
+from the same old support and rounds the mean cumulative masses of
+the remaining pool. Compression for the updated signed mass leaves
+at most $p+1$ states in a group of $p$ sites. Both rules resolve
+removals at a site in label order.
+
+\item \emph{Transport and assignment.} The increasing-order coupling
+from $A$ to $\bar A$ identifies the unit $z$ paired with the average
+virtual removal $w$. Moving the two parts of $z$ towards $r_t$ as in
+\eqref{eq:service} gives the interval $[\gamma,\gamma+1)$ in $A$,
+where $\gamma=\sum_{i:s_i\le r_t}(A_i-z_i)$. The algorithm assigns the
+original label at $\xi+\ceil{\gamma-\xi}$, deletes the interval and
+closes the gap.
+\end{enumerate}
+
+The last two guarantees in the comparison follow from
+\eqref{eq:costs} and \eqref{eq:factor}. The deterministic rule of
+Kalyanasundaram and Pruhs~\cite{KP} and Khuller, Mitchell and
+Vazirani~\cite{KMV} relies on a nesting property of prefix optima.
+Inductively, suppose a private optimum on the old prefix uses exactly
+the labels already assigned. In its alternating decomposition with
+any new optimum, the path from $r_t$ ends at a previously unused
+label. Off this path we can restore the old injection without increasing
+cost, since an improvement on any such component would have improved
+the old optimum. Thus at least one extra label passes the sorted
+matching test. For any passing label the alternating path joins it
+to $r_t$, bounding the cost of the new physical match by $b_t+b_{t-1}$.
+Summing over a prefix and using $b_0=0$ and monotonicity of $b_t$
+gives at most $(2n-1)$ times the prefix optimum.
+
+\subsection{Uniform bounds in the number of labels}
+
+The comparison in the first step uses only the three rational
+guarantees. To estimate their minimum as a function of $h$, we
+can use the deterministic guarantee for $h\le5$. It is at most
+three for $h=1$ and at most $63$ for $2\le h\le5$. For
+$6\le h\le h_0=2^{22}$ we use the binary guarantee
 \[
    U(h)=\tfrac54\left(4(2h+25)\tfrac{129}{128}+\tfrac1{128}\right).
 \]
-For $0<p<1$, $U(h)/h^p$ is a positive sum of exponentials of
-$\log h$, hence convex in $\log h$. At $6$ and $2^{22}$ the ratios
-for $p=1/2,7/8,9/10$ are respectively below $20651,68,47$.
-These comparisons follow by raising to powers $2,8,10$.
+For $0<\alpha<1$, the function $U(h)/h^\alpha$ is a positive sum
+of exponentials of $\log h$, hence convex in $\log h$. At both $6$
+and $h_0$ the ratios for $\alpha=1/2,7/8,9/10$ are respectively
+below $20651,68,47$, as is seen by raising to powers $2,8,10$.
+The same inequalities follow throughout this interval.
 
-For $h>H_*$ we have $M_g\le16384\cdot1.0005\sqrt h$, since
-$g\le h$, $12288<64\sqrt{H_*}$ and
-$\sqrt{1+1/H_*}+1/2048<1.0005$. Therefore
+For $h>h_0$ we have $M_g\le16384\cdot1.0005\sqrt h$, since
+$g\le h$, $12288<64\sqrt{h_0}$ and
+$\sqrt{1+1/h_0}+1/2048<1.0005$. Substitution into the expression
+for $V_g$ gives
 \[
  \frac{V_g}{\sqrt h}
  \le \frac54\left[\left(16384\cdot1.0005+\frac4{2048}\right)
                     \frac{129}{128}+\frac2{128\cdot2048}\right]<20651 .
 \]
-At $H_*$ both $68h^{3/8}$ and $47h^{2/5}$ exceed $20651$ and both
-increase. This proves all the guarantees for one selection rule.
-The affine computation alone suffices for the optimal order in $a$.
-Its large constants make the crossover theoretical.
+At $h_0$ both $68h^{3/8}$ and $47h^{2/5}$ exceed $20651$ and both
+increase thereafter. Thus the single initial choice satisfies all
+three estimates as well as the bound $V_g$.
 
-\subsection{Dependence on the actual gaps}\label{sec:geometry}
+\subsection{The bound for the original gaps}\label{sec:geometry}
 
-The affine rule alone has ratio $O(\sqrt{1+\mathcal H(S)})$, where
-$\mathcal H(S)$ uses the distinct real server sites. The extra step
-is to check that rounding cannot create a large entropy in a
-low-entropy interval.
+Rounding can turn an arbitrarily small gap into an edge of length
+one, so we cannot compare the gap proportions one at a time. Two
+consecutive rounded edges, however, span at least two grid units,
+and rounding changes the distance between their outer endpoints by
+less than one.
 
-Take any interval between rounded sites in a group, measuring length
-in grid units. If it has just one edge its entropy is zero. Otherwise
-group consecutive edges in pairs, taking the final three together
-when the count is odd. The entropy lost by grouping is at most
-$\log_2 3$ by expanding the entropy within each group. Choose one
-original representative for every group boundary, consistently on
-both sides. If the rounded lengths are $b_i$ and their total is $B'$,
-then $b_i\ge2$ and $B'\ge2$. Each corresponding true length differs
-by less than one, as does the total. Hence the true proportions $q_i$
-and rounded proportions $p_i=b_i/B'$ obey
+In any interval between rounded sites of a group, a single edge has
+entropy zero. If there are at least two edges, we pair consecutive
+ones into blocks, taking the last three together when the number
+is odd. The entropy within a block is at most $\log_2 3$ bits. Each
+block boundary has an original representative that we use on both
+sides. In grid units, if $b_i$ are the rounded block lengths and
+$B'$ their total, then
+$b_i\ge2$ and $B'\ge2$. Each true length differs by less than one,
+as does the total. Hence the true proportions $q_i$ and rounded
+proportions $p_i=b_i/B'$ satisfy
 \[
                  q_i\ge (b_i-1)/(B'+1)\ge p_i/3 .
 \]
-Grouping the original gaps only decreases entropy. Writing $H$ for
-base-two Shannon entropy, concavity of the logarithm gives
+
+\begin{samepage}
+By concavity, $\sum_i p_i\log_2(q_i/p_i)\le\log_2\sum_i q_i=0$.
+We can therefore bound the base-two entropy $H(p)$ by replacing
+$\log_2(1/p_i)$ with $\log_2(1/q_i)$ in the sum. Since $p_i\le3q_i$
+and grouping original gaps into blocks only decreases entropy,
 \[
    H(p)\le\sum_i p_i\log_2(1/q_i)
        \le 3H(q)\le3\mathcal H(S).
 \]
-Thus $\mathcal H(X)\le\log_2 3+3\mathcal H(S)$ in every group.
-In particular $j(X)\le2+3\mathcal H(S)$ by \eqref{eq:levelcount}.
-Since $\ceil{\sqrt{1+j(X)}}\le3\sqrt{1+\mathcal H(S)}$, the actual
-$M_{\max}$ is at most $256\cdot12288\sqrt{1+\mathcal H(S)}$ in
-every budget. Equations~\eqref{eq:virtual} and~\eqref{eq:factor}
-give ratio at most $4\,000\,000\sqrt{1+\mathcal H(S)}$ for the
-affine rule. For successive powers of two these proportions form
-a truncated geometric distribution. Its entropy on $b$ gaps is
-$\log_2(1-2^{-b})+\sum_{i=1}^b i2^{-i}/(1-2^{-b})<2$,
-since the mean of this truncated law is below two.
-The same asymptotic guarantee holds for the selector. For $h\ge2^{23}$
-the inequalities above give $V_g\le20651\sqrt h<10h<U(h)$ and
-$V_g<2n-1$, so it selects the affine rule. For smaller $h$ the
-bound $U(2^{23})<85\,000\,000$ suffices.
+\end{samepage}
 
-\subsection{Execution of an affine step}
+Adding back the mean entropy within blocks yields
+$\mathcal H(X)\le\log_2 3+3\mathcal H(S)$ in every rounded group.
+Combining this with \eqref{eq:levelcount} gives
+$j(X)\le 2+3\mathcal H(S)$ and hence
+$\ceil{\sqrt{1+j(X)}}\le3\sqrt{1+\mathcal H(S)}$.
+In particular, the largest local constant in every budget satisfies
+$M_{\max}\le256\cdot12288\sqrt{1+\mathcal H(S)}$. Applying
+\eqref{eq:virtual} and \eqref{eq:factor} with this local bound gives
+the affine rule a ratio at most $4\,000\,000\sqrt{1+\mathcal H(S)}$.
 
-For clarity, a grid step uses the following order. Its input is a
-single realized request and the saved pool, signed mass and support.
-\begin{enumerate}
- \item Form $\eta_r$, $e(r)$ and $\mu'$ once. Start the enclosing ball and an empty cut list.
- \item At an outside center record a box cut. At an inside center
- form the rounded price, threshold removal and raised price. Select
- a maximizing old state at the raised price. Copy it, innovate to that
- price, drift down, and record the response and its affine gradient.
- All queries start from the same old support.
- \item Use a constant answer if one occurs. Otherwise finish the cuts
- and recover weights by the two reverse passes.
- \item Round the average remaining pool and charge the actual removal.
- Compress the child functions for $\mu'$ and save the new support.
- Return the consumed fractions in original label order within each site.
-\end{enumerate}
-Each state stores the active list and slacks, gap endpoints and fixed
-densities, and affine offset. In a drift scan adjacent active pairs for
-the first tight equality, delete and update the affected rule, then
-repeat. Use the original affine time parameter throughout. At the
-end compute the new offset by subtraction. The temporary cut list may
-exceed the support bound between arrivals.
+For $h\ge2^{23}$ the estimates above give
+$V_g\le20651\sqrt h<10h<U(h)$ and $V_g<2n-1$, so the policy selects
+the affine rule. For smaller $h$ we can bound the chosen guarantee
+by $U(2^{23})<85\,000\,000$, proving the asserted estimate for
+every fixed $S$.
 
-\subsection{Arithmetic work}
+In particular the ratio stays bounded for successive powers of two.
+On any $b$ consecutive gaps the proportions form a truncated geometric
+distribution, whose entropy is
+$\log_2(1-2^{-b})+\sum_{i=1}^b i2^{-i}/(1-2^{-b})<2$
+because its mean index is below two.
 
-Put $\ell=\log_2(2n)$, $p=d+1=\abs X$ and recall that $a$ is the
-number of distinct real server coordinates. For one site a removal
-is forced. Otherwise $p\le a$ and $T=O(p^2\ell)$. Tabulate levels of
-integer lengths up to $m$ once, by scanning the integers and
-successive powers of $33/32$ in $O(m+\ell)$ work. In each new group
-use prefix sums of $\abs e\,\nu(\abs e)$ to evaluate the expression
-in $D(X)$ in constant work per interval, or $O(p^2)$ in total.
-The integers $j(X)$ and $\ceil{\sqrt{1+j(X)}}$ can be obtained
-by integer division and comparisons of squares. Each query scores
-at most $p+1$ states using two-point rows. Each of at most $p-1$
-deletions uses linear scans for the first equality and for the new
-density and rows. Sorting keys and taking tail sums fit in the same
-$O(p^2)$ operations. A matrix update or reverse projection apart from
-rounding also takes $O(p^2)$.
+\subsection{Random bits}
 
-\paragraph{One reciprocal square root per cut.}
-For $d\ge2$ find $y_0=2^j$ with $1/2<y_0\sqrt D\le1$ by comparing
-$D\,4^j$ to one. Bracket $j$ by doubling an exponent in the needed
-direction, then search its binary digits using the saved powers
-$4^{2^i}$ or their reciprocals. This takes $O(\log(2+\abs j))$
-operations by repeated squaring. Apply the rational iteration
-\[
-       y\longleftarrow y(3-Dy^2)/2,\qquad
-       \delta=1-y\sqrt D,\qquad
-       \delta_{\rm next}=\delta^2(3-\delta)/2 .
-\]
-Here $0\le\delta<1/2$, so $3\delta/2$ contracts at least quadratically at each
-step. Stop when
-\[
-   2y_0(1-Dy^2)\le e(d+1)/(2\max\{1,\|Hv\|_\infty\}).
-\]
-The left side bounds $1/\sqrt D-y$ because $1/\sqrt D<2y_0$.
-The resulting center error is at most $e/2$ in each coordinate
-before rounding to the nearest mesh point. Matrix entries are
-rounded by integer division. The size bounds below give
-$O(\log(2+T+p\ell))$ scalar operations for this shared approximation.
-In dimension one maintain the interval endpoints directly.
-
-\paragraph{Recovering a small support.}
-The final pivot elimination takes $O(d^3)$ operations. For
-compression complete the independent columns to a square basis by
-coordinate columns. Maintain its inverse. If an incoming column
-uses a completion slot with a nonzero coefficient, pivot there.
-Otherwise eliminate a dependence as in Section~\ref{sec:oracle}.
-If the incoming column survives, pivot at a vanishing old weight
-with nonzero coefficient. Zero-weight columns may serve as completion
-columns. Rescaling one pivot row and eliminating from the others costs
-$O(p^2)$ per insertion. Both reverse passes, compression and pool
-averaging together take $O(Tp^2)$.
-
-\paragraph{Counting all budgets.}
-A grid step takes $O(p^2\ell(p^2+\log(2+T+p\ell)))$ operations.
-Since $\log(2+T+p\ell)=O(\ell)$ and
-$p^2\ell\le(p^4+\ell^2)/2$, this is $O((a^4+n^2)\ell)$.
-Each affine budget performs just one such step at an arrival.
-Initializing a new budget takes one prefix optimization, indexing
-the past requests and labels, and accumulating their interpolation
-weights and the injection cost. These tasks take $O(n^2+n\ell)$
-operations. For real data, locate a grid index by binary search among
-the $m+1$ thresholds, comparing against the left endpoint plus a
-rational multiple of $B$. No loop depends on the coordinate spread.
-
-For the binary rule store just the occupied paths, with $O(n\ell)$
-nodes per budget. Even a full scan for each of at most $n$ requests
-on initialization and service costs $O(n^2\ell)$. There are at most
-sixteen new budgets and sixteen services per arrival. Sorting,
-grouping, the small-input rule, ordered couplings and selecting the
-marked label all fit within $O(n^2\ell)$ additional work. The bound
-includes preprocessing on the first arrival.
-
-\subsection{Bit complexity}
-
-Grid indices and $J,Q$ have $O(\ell)$ bits. Each unnormalized core
-length times a rounded weight is a multiple of $1/(32J)$, so a row
-uses $O(\ell)$ bits. Active slacks at call boundaries are multiples
-of $1/Q$ since both drift prices are. They increase by at most $2m$
-per call. Indeed $z\le m+\max f$ and $\max f-\min f\le m$. Equality times use the
-original lines of the current drift, whose coefficients after clearing
-$Q$ have $O(\ell)$ bits. The offset changes by $P_LF-P_{L'}f$.
-Even multiplying all increment denominators along at most $n$ steps
-gives $O(n\ell)$ bits per offset coordinate and $O(np\ell)$ bits for
-an intercept. At each new rule the slope weights are rounded anew.
-
-The mass $\mu$ has a common denominator dividing the product of the
-$p-1$ successive site distances, since each interpolation uses one
-gap. This adds $O(p\ell)$ bits, also for an initial injection.
-A gradient uses this mass, integer lengths, the rounded pool and
-current rows only. A common denominator is bounded by
-$Qm^{p-1}(32Jm)^p$, independently of old mixture weights. A nonzero component is therefore
-at least $2^{-O(p\ell)}$ in magnitude. The recorded ellipsoid entries
-use $O(T+\log(2d))$ bits by the mesh and eigenvalue bounds in
-Section~\ref{sec:cuts}. Indeed center displacements are bounded by
-the largest semiaxis plus rounding error. For a nonzero cut,
-$D\ge2^{-O(T+p\ell)}$ and both $D$ and $\|Hv\|_\infty$ are at most
-$2^{O(T+p\ell)}$. Hence $\abs j=O(T+p\ell)$ and
-an error $\delta\le2^{-C(T+p\ell)}$ for a sufficiently large absolute
-$C$ suffices in the stopping test. The iteration needs only
-$O(\log(2+T+p\ell))$ steps. Its unreduced bit lengths grow by at most
-a constant factor per step plus $O(T+p\ell)$ bits from $D$.
-They are polynomial and are discarded after rounding.
-
-The initial reverse direction has polynomial size by determinant
-bounds for rational elimination. After the sign test each reverse map
-is the identity or $I-v(Hv)^\top/D$. The entries and multiplier
-functional have a common denominator of $O(T+p\ell)$ bits.
-Include accumulated weights as extra coordinates. Denominator bit
-lengths add over at most $T$ maps, and the product of their row norms
-bounds numerator growth after clearing denominators. Normalizing uses
-a positive total weight. Likewise each compression basis consists
-of original columns and completion columns. Clearing each column and
-using determinant bounds gives polynomial-size inverses and dependence
-coefficients. With the eliminating index fixed, a weight reduction is
-a rational linear map of polynomial size. The same product bound over
-at most $T$ insertions applies. Mixture weights are never substituted
-into later interpolation rules.
-
-For rational inputs the prefix optima are sums of at most $n$ input
-differences. Budgets use dyadic multiples, with at most sixteen
-replacements per arrival. Scaling and grid comparisons preserve
-polynomial bit length in $n$ and the supplied input size. Reducing intermediate
-fractions by the Euclidean algorithm gives polynomial bit cost.
-This reduction is part of the bit implementation.
-
-\paragraph{Randomness.}
-The small-input rule uses no bits. The binary rule uses $s$ bits
+The deterministic option uses no bits. The binary rule uses $s$ bits
 once for all partitions and $s+5$ independent bits for the label
 shift, totaling $2s+5\le4h+53$. The affine rule uses only the shift,
-with $\log_2(16Q)\le4h+34$ bits. Drawing an offset on a power-of-two
-mesh requires no rejection sampling. This proves the upper and
-computational assertions of Theorem~\ref{thm:main}.
+with $\log_2(16Q)\le4h+34$ bits. Both meshes have power-of-two
+denominators, so no rejection sampling is needed. This accounts for
+all randomness in Theorem~\ref{thm:main}. We defer the work and bit
+complexity bounds to Section~\ref{sec:work}.
 
 \section{Lower bounds for matching and lifting}\label{sec:lower}
 
-\paragraph{Padding before the hard requests.}
-A policy with a finite ratio and no additive term must serve a prefix
-at zero cost almost surely whenever that prefix admits an exact
-injection. Complete it at the unused labels and apply the full-input
-guarantee. Fix any capacities at any
-$a$ distinct sites. We may leave any chosen subset of sites with one
-label each and exhaust all other labels by first requesting exactly
-the surplus at each site. The identity of a surviving label may be
-random. The locations of the remaining labels are fixed, and the
-fresh draws below are independent of the entire past. Offline can
-use the same zero-cost padding. In particular, leave just two sites
-and rescale the introductory example. Request their midpoint, then
-the site at which the policy is at least as likely to serve that
-midpoint. This continuation is fixed from the policy law before play,
-and gives $\rho(S)\ge2$.
+The upper bound charges a gap only at scales large enough to contain
+it. For the converse we build a tree of intervals whose total length
+counts these scales. Each internal interval supplies one request.
+The online cost grows with the total length, whereas the offline cost
+depends on the square root of an integrated second moment. We first
+isolate the part of the configuration on which to make these requests.
+
+A finite competitive ratio without additive loss forces exact service
+almost surely on any prefix admitting a zero-cost injection. Indeed,
+the prefix can be completed at the unused labels to give a full input
+of zero optimum. By requesting the surplus at each site we can
+therefore leave one label at each site of any chosen subset and
+exhaust every other label. The identities of the surviving labels
+may be random, but their positions are fixed. All subsequent draws
+will be independent of the past, and the offline matching can use
+the same zero-cost prefix.
+
+In particular we may leave just two sites and repeat the example
+from the introduction. The first hard request is their midpoint.
+The second is at a site where the policy serves that midpoint with
+probability at least $1/2$. Its location is fixed from the policy
+law before play, independently of the realized first choice.
+The expected cost is at least twice the optimum, so $\rho(S)\ge2$.
 
 \subsection{A hard distribution for each configuration}\label{sec:swap}
 
-Take an interval of length $L$ attaining $H=\mathcal H(S)$.
-The case $H=0$ is covered by the two-site example. Keep one label
-at each site strictly inside this interval, using the zero-cost
-prefix above. Split the interval at the interior site nearest its
-midpoint, breaking ties to the left. Repeat in both children until
-the leaves are elementary gaps. Every interior site splits exactly
-one interval, so we need one request per internal node.
+The two-site argument settles the case $H=\mathcal H(S)=0$.
+For $H>0$ we choose an interval of length $L$ attaining $H$
+and retain one server at each site strictly inside it. Recursively
+splitting at the interior site nearest the midpoint, with ties to
+the left, gives a binary tree whose leaves are the elementary gaps.
+Each interior site splits exactly one interval, so there are just
+enough servers for one request per internal node.
 
-\paragraph{Exchanging the two masses.}
-Let $U_I$ be the uniform probability measure on interval $I$.
-If the children $I_1,I_2$ have relative lengths $p,1-p$, put
+With $\mathcal L=\sum_{I\ {\rm internal}}\abs I$, the estimates
+we shall prove for this distribution are
+\[
+ LH\le\mathcal L,\qquad
+ \E\OPT\le\sqrt{L(L+\mathcal L/4)},\qquad
+ \E\ALG\ge(\mathcal L-40L)/64 .
+\]
+Thus $\mathcal L/L$ plays the role of the number of rounds in an
+equally spaced instance.
+
+Even with four sites the sampling law inside each interval matters.
+On $0,3,4,8$ the root splits at $4$ and its left child at $3$.
+Uniform draws in $[0,8]$ and $[0,4]$ give expected counts
+$(9/8,3/8,1/2)$ in the three gaps. After rounding each draw to the
+left endpoint of its gap, a cut in the first gap has expected demand
+$9/8$ on the left and no retained server there. Exchanging the two
+children's shares of the parent mass at every split leaves the root
+distribution unchanged but puts only $1/4$ of the mass from $[0,4]$
+in the first gap. The counts become $(5/8,7/8,1/2)$.
+
+More generally, let $U_I$ be uniform probability measure on $I$.
+If the two children $I_1,I_2$ have relative lengths $p,1-p$,
+exchanging their coefficients in $U_I=pU_{I_1}+(1-p)U_{I_2}$ gives
 \[
   \nu_I=(1-p)U_{I_1}+pU_{I_2},\qquad
   U_I+\nu_I=U_{I_1}+U_{I_2}.
 \]
-Independently draw from $\nu_I$ at each internal node. Round each
-draw to the left endpoint of its elementary gap, so every request
-is at a site. Endpoint conventions on null sets are immaterial.
-Issue the requests in order of increasing interval length with
-fixed ties. All draws can be made in advance. Before rounding,
+On summing over the internal nodes, the intermediate uniform
+measures cancel and we obtain
 \begin{equation}\label{eq:swap}
       \sum_{I\ {\rm internal}}\nu_I
           =\sum_{e\ {\rm leaf}} U_e-U_{\rm root}.
 \end{equation}
-For instance, on two gaps of lengths one and three the shorter
-gap receives the request with probability $3/4$. The missing
-mass $1/4$ there is exactly its share of the root measure.
+We draw independently from each $\nu_I$ and round to the left endpoint
+of the elementary gap containing the draw. Endpoint conventions on
+null sets are immaterial. The requests arrive in increasing order of
+interval length with fixed ties, and all can be drawn before play.
 
-Put $A=\sum_{I\ {\rm internal}}\abs I$. At any cut inside a gap,
-the rounded leaf measures to the left count one more than the
-retained servers to the left. In fact, numbering gaps from the left
-with lengths $d_1,d_2,\ldots$, the expected demand minus supply
-at a cut in gap $j$ is $1-\sum_{i\le j}d_i/L$ by \eqref{eq:swap}.
-Its absolute value is at most one. Each independent request contributes
-variance at most $1/4$, supported on its interval even after rounding.
-Integrating the second moment and using sorted matching gives
+For a cut at $x$ let $Z(x)$ count rounded requests minus retained
+servers at or to the left of $x$. If $x$ lies inside the $j$th gap
+from the left, the rounded leaf measures count $j$ requests there
+against $j-1$ servers. With $d_i$ the gap lengths in order, subtracting
+the rounded root measure in \eqref{eq:swap} gives
+\[
+     \E Z(x)=1-\frac{1}{L}\sum_{i\le j}d_i,\qquad
+     \abs{\E Z(x)}\le1 .
+\]
+Sorted matching costs the integral of $\abs{Z(x)}$, so we must also
+control the fluctuations about this mean. Each independent draw
+contributes variance at most $1/4$, supported on its own interval
+even after rounding. Integrating over the root interval yields
+\[
+  \int \E[Z(x)^2]\,dx
+      =\int(\E Z(x))^2\,dx+\int\operatorname{Var}(Z(x))\,dx
+      \le L+\mathcal L/4 .
+\]
+The initial zero-cost requests can be matched separately, so
+Cauchy--Schwarz over cuts and draws gives
 \begin{equation}\label{eq:swapopt}
-   \E\OPT\le \sqrt{L(L+A/4)} .
+   \E\OPT\le \sqrt{L(L+\mathcal L/4)} .
 \end{equation}
-Indeed the expected absolute imbalance is at most the square root
-of its second moment, and the zero-cost prefix can be matched
-separately.
 
-\paragraph{How much length comes from balanced splits?}
-Expanding $\log_2(L/\abs e)$ along each leaf path gives
-$LH=\sum_I\abs I\,h_2(p_I)\le A$, where the sum is over internal
-nodes and $h_2$ is binary entropy. Call a split balanced if both
-shares are at least $1/4$. An unbalanced split leaves the middle
-half of its interval free of sites, inside a single gap longer
-than half the interval. Charge the interval to that gap. The
-chosen split is an endpoint of the gap. In the child containing
-it, either the gap is already a leaf or the next split must be at
-its other endpoint, since it still exceeds half the length and
-touches the boundary. Thus a gap is charged at most twice.
-The total balanced length $B$ is at least $A-4L$.
+The exchange that makes the offline estimate possible can leave
+very little density on the longer child of a split. To obtain an
+online lower bound we need enough total length in intervals whose
+two children have comparable lengths. Expanding $\log_2(L/\abs e)$
+along each leaf path gives
+$LH=\sum_I\abs I\,h_2(p_I)\le\mathcal L$, where $p_I$ is the left
+child's share, $h_2$ is binary entropy and the sum is over internal
+nodes. We call a split balanced if each share is at least $1/4$.
+At an unbalanced split the chosen site lies outside the middle
+half of $I$. Since it was nearest the midpoint, a single elementary
+gap covers that half and has the chosen site as an endpoint. We
+can charge $\abs I$ to this gap at a cost of less than twice its
+length. Each endpoint can incur the charge only once, since a site
+splits just one interval. Thus the total length $B$ of balanced
+intervals is at least $\mathcal L-4L$.
 
-\paragraph{Online cost at one scale.}
-Use widths $w_j=(3/4)^j L$, $j\ge0$, putting internal nodes of
-length in $(3w_j/4,w_j]$ in bucket $j$. Just before this bucket
-is served, the remaining pool has size
+The longer child of a balanced split has at most three quarters
+of the parent's length. We use this ratio to group the intervals
+by scale and compare all requests at one scale with a common pool
+of servers. For $w_j=(3/4)^j L$, $j\ge0$, bucket $j$ consists of
+all internal intervals of length in $(3w_j/4,w_j]$. Since shorter intervals
+are served first, just before a nonempty bucket the pool has size
 \[
               R_j=\#\{I\text{ internal}:\abs I>3w_j/4\}.
 \]
-Freeze that pool. The remaining draws are independent of the
-past and the algorithm's tape. Balanced intervals in this bucket
-have disjoint interiors, since every child of such an interval
-has length at most $3w_j/4$. On their union of length $B_j$
-their combined density before rounding is at least $1/(3w_j)$,
-since the smaller child has at least a third of the larger one's length.
-The integral of distance to any $R_j$ points over that union is
-at least $B_j^2/(4R_j)$. Indeed, a region of length $b$ assigned to
-one point has distance integral at least $b^2/4$, attained by
-centering an interval there. Sum over nearest points and use
-Cauchy--Schwarz.
+We condition on the past and the algorithm's independent random
+tape. Measuring all distances to this fixed pool can only decrease
+the cost, since servers disappear as requests arrive. The balanced
+intervals in the bucket have no descendants in it and therefore
+have disjoint interiors. On their union, of length $B_j$, the
+combined density before rounding is at least
+$1/(3w_j)$ because the smaller child has at least a third of the
+length of the larger.
 
-The cost at a rounded request is at least the distance of the
-draw to the frozen pool minus the rounding distance. The expected
-sum of rounding distances is at most $\sum_e\abs e/2=L/2$ by
-\eqref{eq:swap}. Each internal interval contributes to
-$\sum_j w_jR_j$ only at widths below $4\abs I/3$, whose sum is at
-most $16\abs I/3$. Summing over nonempty buckets gives
+A region of length $b$ assigned to one point contributes at least
+$b^2/4$ to the distance integral, with equality for an interval
+centered there. Partitioning the union by the nearest of the $R_j$
+servers and applying Cauchy--Schwarz gives a distance integral of
+at least $B_j^2/(4R_j)$. Since the future draws are independent of
+the pool, the density bound gives expected cost at least
+$B_j^2/(12w_jR_j)$ before rounding.
+
+Rounding can reduce the cost by at most the distance moved. Over
+all requests the expected sum of these distances is at most
+$\sum_e\abs e/2=L/2$ by \eqref{eq:swap}. Each internal interval
+contributes to $\sum_j w_jR_j$ only at widths below $4\abs I/3$,
+whose sum is at most $16\abs I/3$. Since $\sum_j B_j=B$, a second
+application of Cauchy--Schwarz over nonempty buckets gives
 \[
  \E\ALG\ge\sum_j\frac{B_j^2}{12w_jR_j}-\frac L2
-   \ge\frac{B^2}{64A}-\frac L2
-   \ge\frac{A-40L}{64}.
+   \ge\frac{B^2}{64\mathcal L}-\frac L2
+   \ge\frac{\mathcal L-40L}{64}.
 \]
-The last step uses $B^2/A\ge 2B-A$. For $z=A/L\ge1024$,
-$z-40\ge0.96z$ and $\sqrt{1+z/4}\le0.51\sqrt z$. Dividing by
-\eqref{eq:swapopt} gives at least $\sqrt z/34\ge\sqrt H/34$.
-For $z<1024$ the claimed entropy term is less than one.
-Averaging over this finite law proves the fixed-position lower
-bound. The argument on the retained servers alone works for
-every online policy, even one designed for this distribution.
+The last step uses $B^2/\mathcal L\ge2B-\mathcal L$ and the balanced
+length bound.
+
+For $z=\mathcal L/L\ge1024$, we have $z-40\ge0.96z$ and
+$\sqrt{1+z/4}\le0.51\sqrt z$. Comparing with \eqref{eq:swapopt}
+gives a ratio of expected costs at least $\sqrt z/34\ge\sqrt H/34$.
+For $z<1024$ the entropy term is less than one. Averaging a
+fixed-input guarantee over this finite law now proves the
+fixed-placement lower bound. The cost estimates on the retained
+servers alone apply even to a policy designed for this law.
 
 \subsection{Equally spaced sites and explicit constants}
 
-Let $k=\floor{\log_2(a+1)}$, $N=2^k$. We may assume $k\ge2$,
-since the two-site bound covers $k=1$. Place the sites at
-$1,\ldots,a$. Leave one server at each
-of $1,\ldots,N-1$ as above. In the construction of
-Peserico and Scquizzato~\cite[Theorem~2.3]{PS}, take the following
-discrete law. In round $j=1,\ldots,k$ partition $[0,N)$ into
-intervals of length $L=2^j$. In each interval issue one request
-uniform on its $L$ half-integer midpoints, in left-to-right interval
-order. There are $\sum_j N/2^j=N-1$ requests. The draws are independent
-and can all be made before play.
+At equal spacing the intervals of a given scale tile the whole
+segment. In a discrete version of the construction of Peserico
+and Scquizzato~\cite{PS}, we can therefore estimate a whole round
+against the same pool with just two extra endpoints. We also gain
+in the offline estimate by averaging the variance over the cut
+position within each cell.
 
-Condition on the history at the start of a round and on the
-algorithm's independent random tape. The remaining pool $A$ has
-$2N/L-1$ labels. Freezing it can only decrease nearest-server
-distances. Each midpoint has weight $1/L$ in the sum of the
-conditional expectations, even though the requests arrive in
-different intervals. Consequently we need add only the two
-\emph{outer} endpoints $0,N$ to the frozen pool. They divide the
-line together with $A$ into $2N/L$ pieces of integral lengths $d_i$
-summing to $N$. The sum of distances of the midpoints of a piece to
-its nearer end is $d_i^2/4$ for even $d_i$ and $(d_i^2+1)/4$ for
-odd $d_i$, by pairing from the ends. Thus
+With $k=\floor{\log_2(a+1)}$ and $N=2^k$, we may assume $k\ge2$
+because the two-site bound covers $k=1$. We place the sites at
+$1,\ldots,a$ and leave one server at each of $1,\ldots,N-1$ after
+the zero-cost prefix.
+In round $j=1,\ldots,k$ we partition $[0,N)$ into intervals of length
+$L=2^j$. Each interval supplies one request chosen uniformly from
+its $L$ half-integer midpoints, in left-to-right interval order.
+These $\sum_j N/2^j=N-1$ draws are independent and can all precede
+play.
+
+Conditional on the past at the start of a round and on the independent
+random tape, the pool $A$ has $2N/L-1$ labels. If we hold $A$ fixed,
+nearest-server distances can only decrease. Each midpoint has the
+same weight $1/L$ in the sum of the conditional expectations over
+the round, regardless of its interval. Thus we can use distances
+to the nearest points of $A\cup\{0,N\}$ over the entire line segment
+without adding any internal interval boundaries.
+
+These points divide the segment into $2N/L$ pieces of integral lengths
+$d_i$ summing to $N$. Pairing midpoints from the ends of a piece gives
+a sum of distances to the nearer end of $d_i^2/4$ for even $d_i$ and
+$(d_i^2+1)/4$ for odd $d_i$. Hence
 \[
  \E[\text{round cost}\mid A,\text{past}]
  \ \ge\ \frac1{4L}\sum_i d_i^2
  \ \ge\ \frac{N^2}{4L(2N/L)}=\frac N8 .
 \]
-In the first round each of $N/2$ requests costs at least $1/2$.
-In the last round one server remains, and the mean distance of a
-uniform midpoint to any one server is at least $N/4$, attained at
-the median $N/2$. These two different rounds give
-$\E\ALG\ge(k+2)N/8$.
+There is a gain in each of the two extreme rounds. In the first,
+each of $N/2$ requests costs at least $1/2$. In the last, the mean
+distance from a uniform midpoint to the sole remaining server is at
+least $N/4$, attained at the median $N/2$. Since these rounds are
+distinct, $\E\ALG\ge(k+2)N/8$.
 
 \subsection{Spatially averaged imbalance}
 
-For $x\in[0,N)$ write $a(x)$ for the number of unit-cell midpoints
-at or to its left. Let $s(x)$ count only the servers retained
-at $1,\ldots,N-1$ after padding, on that same closed side. Write $Z(x)$ for the number
-of requests in the rounds to its left minus $s(x)$. Then
-$\E Z(x)=a(x)(1-1/N)-s(x)$. On the two half-cells of $[i,i+1)$
-this mean is respectively $-i/N$ and $1-(i+1)/N$. Hence
+The offline calculation separates the mean imbalance from the
+fluctuations of the individual rounds. For $x\in[0,N)$ let $a(x)$
+count unit-cell midpoints at or to the left of $x$, and let $s(x)$
+count the retained servers there. The number of requests from the
+rounds on that closed side minus $s(x)$ is denoted by $Z(x)$.
+Each midpoint has total expected count $\sum_{j=1}^k2^{-j}=1-1/N$,
+so $\E Z(x)=a(x)(1-1/N)-s(x)$. On the two half-cells of $[i,i+1)$
+this mean is $-i/N$ and $1-(i+1)/N$, respectively. It follows that
 \[
  \frac1N\int_0^N(\E Z(x))^2\,dx
       =\frac1{N^3}\sum_{i=0}^{N-1}i^2<\frac13 .
 \]
-In a length-$L$ interval only the draw in that interval can contribute
-variance at its cuts. Its success probability takes values $j/L$
-for $j=0,\ldots,L$, with each interior value occupying length one.
-The endpoint values give zero variance. The spatial average of the
-variance contributed by that round is therefore
+
+In a round of length-$L$ intervals only the draw in the interval
+containing a cut can contribute variance there. Its probability of
+lying to the left takes values $i/L$ for $i=0,\ldots,L$. Each
+interior value occupies length one and the endpoint values give
+zero variance. Averaging over the cut within one interval therefore
+gives the variance contribution of the round as
 \[
-      \frac1L\sum_{j=1}^{L-1}\frac jL(1-j/L)
+      \frac1L\sum_{i=1}^{L-1}\frac iL(1-i/L)
           =\frac{1-L^{-2}}6 .
 \]
-The rounds are independent. Sorted transport and Cauchy--Schwarz
-over the cut and the draws give
+Independence allows us to add these contributions over the $k$
+rounds. Sorted transport on the retained servers and Cauchy--Schwarz
+over the cut and the draws then yield
 \[
    \E\OPT\le\int_0^N\E\abs{Z(x)}\,dx
-       \le N\sqrt{\frac1N\int_0^N\E Z(x)^2\,dx}
+       \le N\sqrt{\frac1N\int_0^N\E[Z(x)^2]\,dx}
        \le N\sqrt{(k+2)/6}.
 \]
-A smaller expected ratio on every fixed input would contradict
-these bounds upon averaging. This proves Theorem~\ref{thm:main}.
+Comparing with $(k+2)N/8$ gives the lower bound $\sqrt{6(k+2)}/8$
+for $\rho(\mathbf c)$ in Section~\ref{sec:explicit}. Indeed, any
+smaller expected guarantee on every fixed input would persist under
+averaging.
 
-\paragraph{Why a smaller spatial loss is impossible.}
-Suppose a lift with constant $M'$ works for every tree on $X$.
-Already the initial price $f_0(x)=x$ requires $M'\ge1$.
-For any input law on $X$ and any nonempty server list in $X$,
-Section~\ref{sec:dual} gives a fractional online policy of expected
-cost at most $M'\E\OPT$. Use it as the sole virtual
-pool in Section~\ref{sec:implementation}, without replacements.
-Equation~\eqref{eq:service} and a uniform shift on $[0,1)$ give
-an integral policy with no greater expected cost. Indeed, every
-half-open deleted piece has its length as the probability of
-containing the shift modulo one, even for nonrational endpoints.
-If $\mathcal H(X)>0$, apply this to the retained servers and rounded draws of
-Section~\ref{sec:swap}, all in $X$, to obtain $M'\ge\sqrt{\mathcal H(X)}/34$.
-For the full grid with $m\ge6$ put $k=\floor{\log_2(1+m/2)}$
-and $N=2^k$. Double the coordinates of the equally spaced unpadded
-instance and subtract one. The ratio is unchanged and all positions
-lie in $\{0,\ldots,2N-2\}\subseteq\{0,\ldots,m\}$. The round bound
-now gives $M'\ge\sqrt{6(k+2)}/8$, completing Theorem~\ref{lem:lift}.
+\subsection{The converse for martingale lifting}
+
+When both servers and requests lie in $X$, a distributional lower
+bound for matching passes to the spatial loss on $X$ with no change
+of constant. Suppose a lift with constant $M'$ works for every
+tree on $X$. The initial price $f_0(x)=x$ already forces
+$M'\ge1$. Given any nonempty list of servers in $X$, we may put
+an arbitrary law on request sequences in $X$ of the same length.
+The program of Section~\ref{sec:dual} then gives a fractional online
+policy of expected cost at most $M'\E\OPT$.
+
+Here a single virtual pool suffices, so \eqref{eq:service} incurs
+no replacement cost. A uniform shift on $[0,1)$ assigns the mark
+to each deleted piece with probability equal to its length, even
+for irrational endpoints. Thus the integral policy has no greater
+expected cost. In particular we may use the very law for which the
+fractional policy was chosen, without invoking minimax.
+
+When $\mathcal H(X)>0$, the retained servers and rounded requests of
+Section~\ref{sec:swap} all lie in $X$, so $M'\ge\sqrt{\mathcal H(X)}/34$.
+For the full grid with $m\ge6$, let $k=\floor{\log_2(1+m/2)}$ and
+$N=2^k$. The map $x\mapsto2x-1$ sends the equally spaced unpadded
+instance into $\{0,\ldots,2N-2\}\subseteq\{0,\ldots,m\}$ and preserves
+its ratio. The round estimate thus gives $M'\ge\sqrt{6(k+2)}/8$,
+completing Theorem~\ref{lem:lift}.
+
+\section{Computation and bit complexity}\label{sec:work}
+
+The main cost of the policy in Section~\ref{sec:policy} is finding
+a mixture of affine responses. It depends on the number of sites in
+the group serving the current request. Even when all budgets change
+at once, an optimal injection accounts for the earlier requests
+without a single additional price search.
+
+\subsection{One affine step}
+
+All price tests for a request $r$ start from the same prefix. The
+pool, signed mass and old support stay fixed throughout the search,
+so we compute $\eta_r$, $e(r)$ and $\mu'$ only once. In the ellipsoid
+search of Appendix~\ref{sec:cuts}, a center outside the price cube
+requires only a box cut. At a center inside the cube the rounded
+price determines both the threshold removal and the raised price.
+We apply the drift only to a copy of a state that maximizes the
+score at the raised price.
+
+The copy contains the active list and slacks, gap endpoints and fixed
+densities, and affine offset. As the price drifts back to the rounded
+price, a scan of adjacent active pairs finds the next tight equality.
+After a deletion the scan resumes with the affected rule updated.
+Keeping the original time parameter throughout the drift lets us
+compute each equality time directly from the initial lines. The
+new offset follows by subtraction in \eqref{eq:freeze}.
+
+A constant response suffices on the entire cube. Otherwise the
+algorithm records each response with its affine gradient, and the
+two reverse passes of Appendix~\ref{sec:cuts} recover the mixture
+weights from the cuts. The list of cuts can be much longer than
+the support needed at the next arrival. Once we have rounded the
+average pool and charged the actual removal, only the compressed
+mixture of at most $p+1$ states for $\mu'$ enters \eqref{eq:inv}.
+
+\subsection{Arithmetic work}
+
+We separate the preparation of a group from the work repeated at
+each cut. With $\ell=\log_2(2n)$ and $p=d+1=\abs X\le a$, the
+procedure of Appendix~\ref{sec:cuts} for Lemma~\ref{lem:cuts} takes
+$T=O(p^2\ell)$ cuts when $p>1$. A singleton forces the removal
+and requires no search.
+
+A single scan of the integers through $m$ and the successive powers
+of $33/32$ tabulates all integer length levels in $O(m+\ell)$ work.
+In a new group, prefix sums of $\abs e\,\ell_{\rm sc}(\abs e)$
+then give constant work per interval in $D(X)$, or $O(p^2)$ in all.
+Integer division and comparisons of squares suffice for $j(X)$ and
+$\ceil{\sqrt{1+j(X)}}$.
+
+A query scores at most $p+1$ states with two-point rows. During
+the ensuing drift there are at most $p-1$ deletions, each requiring
+only linear scans to locate the first equality and compute the new
+density and rows. Sorting keys and forming tail sums fit in the same
+$O(p^2)$ operations per query. A matrix update or reverse projection
+also takes $O(p^2)$ operations apart from rounding.
+
+For $d\ge2$ the ideal center update in Appendix~\ref{sec:cuts}
+requires just one reciprocal square root per cut. All coordinates
+share the scalar $1/\sqrt{D_v}$, where $D_v=v^\top Hv$ for cut
+normal $v$ and shape matrix $H$. To approximate it to the precision
+required by the dyadic mesh $e$ of that appendix, we compare
+$D_v4^j$ with one to find a starting value $y_0=2^j$
+with $1/2<y_0\sqrt{D_v}\le1$. Doubling an exponent in the required
+direction brackets $j$, and searching its binary digits with the
+saved powers $4^{2^i}$ or their reciprocals costs
+$O(\log(2+\abs j))$ operations by repeated squaring.
+
+For the rational Newton iteration the relative error evolves by
+\[
+       y\longleftarrow y(3-D_vy^2)/2,\qquad
+       \delta=1-y\sqrt{D_v},\qquad
+       \delta_{\rm next}=\delta^2(3-\delta)/2 .
+\]
+As $0\le\delta<1/2$, the next value of $3\delta/2$ is at most the
+square of its current value. We can test for sufficient accuracy
+using only the rational inequality
+\[
+   2y_0(1-D_vy^2)\le e(d+1)/(2\max\{1,\|Hv\|_\infty\}).
+\]
+The left side bounds $1/\sqrt{D_v}-y$ because $1/\sqrt{D_v}<2y_0$.
+Thus each center coordinate has error at most $e/2$ before rounding
+to the nearest mesh point. Matrix entries are rounded by integer
+division. The size estimates below give $O(\log(2+T+p\ell))$ scalar
+operations for the shared approximation. In dimension one it suffices
+to maintain the interval endpoints directly.
+
+Finding a narrow direction by elimination at the end of the search
+costs $O(d^3)$ operations. Repeating elimination for every column
+of the mixture would cost too much. Instead we complete the independent
+columns to a square basis with coordinate columns and maintain its
+inverse. A nonzero coefficient of the incoming column on any
+completion column gives a pivot there. Otherwise the new column
+depends on the positive support, and we adjust the weights as in
+Section~\ref{sec:oracle}. If the new column survives, an old weight
+has vanished with nonzero dependence coefficient, providing a pivot.
+Zero-weight columns can remain in the basis as completion columns.
+Rescaling one pivot row and eliminating from the others takes
+$O(p^2)$ work per insertion, so both reverse passes, compression
+and pool averaging together cost $O(Tp^2)$.
+
+Combining the cost per cut with the cut count gives
+$O(p^2\ell(p^2+\log(2+T+p\ell)))$ operations per grid step.
+The inequalities $\log(2+T+p\ell)=O(\ell)$ and
+$p^2\ell\le(p^4+\ell^2)/2$ reduce this to $O((a^4+n^2)\ell)$.
+Each affine budget performs just one such step, in the group
+whose interval contains the new request. Starting a budget
+requires one prefix optimization, indexing past requests and labels,
+and accumulating the interpolation weights and injection cost.
+Together these take $O(n^2+n\ell)$ operations. For real data a binary
+search among $m+1$ thresholds locates each grid index by comparisons
+with the left endpoint plus a rational multiple of $B$. The coordinate
+spread never enters the iteration count.
+
+For the binary policy only occupied paths are stored, with $O(n\ell)$
+nodes per budget. Even a full scan for each of at most $n$ requests
+during initialization and service costs $O(n^2\ell)$. There are at
+most sixteen new budgets and sixteen services per arrival. Sorting,
+grouping, the deterministic option, ordered couplings and selection
+of the marked label fit within $O(n^2\ell)$ additional work. The
+resulting worst-case bound includes preprocessing on the first arrival.
+
+\subsection{Bit complexity}
+
+Two features prevent rapid growth of denominators from one arrival to
+the next. A fresh rule rounds the slope weights anew, and the mixture
+weights used to average responses never enter subsequent interpolation
+rules. We trace the bit lengths first within a state and then through
+the search for a mixture.
+
+Grid indices and $J,Q$ have $O(\ell)$ bits. Each unnormalized core
+length times a rounded weight is a multiple of $1/(32J)$, so a row
+uses $O(\ell)$ bits. Active slacks at call boundaries are multiples
+of $1/Q$ because both drift prices are. Their increase per call is
+at most $2m$, since $z\le m+\max f$ and $\max f-\min f\le m$.
+Equality times use the original lines of the current drift, whose
+coefficients have $O(\ell)$ bits after clearing $Q$. The offset changes
+by $P_LF-P_{L'}f$. Even multiplying the increment denominators over
+at most $n$ steps gives $O(n\ell)$ bits per offset coordinate and
+$O(np\ell)$ bits for an intercept.
+
+Each interpolation uses one gap, so the mass $\mu$ has a denominator
+dividing the product of the $p-1$ successive site distances. This
+adds $O(p\ell)$ bits even for an initial injection. A gradient uses
+only this mass, integer lengths, the rounded pool and current rows.
+Their common denominator is bounded by $Qm^{p-1}(32Jm)^p$,
+independently of all old mixture weights. Thus a nonzero component
+has magnitude at least $2^{-O(p\ell)}$.
+
+The mesh and eigenvalue bounds in Appendix~\ref{sec:cuts} give
+$O(T+\log(2d))$ bits for each recorded ellipsoid entry, since each
+center displacement is bounded by the largest semiaxis plus rounding
+error. For a nonzero cut it follows that $D_v\ge2^{-O(T+p\ell)}$,
+while both $D_v$ and $\|Hv\|_\infty$ are at most $2^{O(T+p\ell)}$.
+Hence $\abs j=O(T+p\ell)$ and an error $\delta\le2^{-C(T+p\ell)}$
+for a sufficiently large absolute $C$ suffices for the stopping
+test. Quadratic convergence gives $O(\log(2+T+p\ell))$ iterations.
+At each iteration unreduced bit lengths grow by at most a constant
+factor plus $O(T+p\ell)$ bits from $D_v$. They remain polynomial
+and are discarded after rounding.
+
+For the reverse passes, determinant bounds for rational elimination
+give a starting direction of polynomial size. After the sign test
+each reverse map is the identity or $I-v(Hv)^\top/D_v$. Its entries
+and the multiplier functional have a common denominator of
+$O(T+p\ell)$ bits. Including accumulated weights as extra coordinates
+allows us to bound the product of at most $T$ such linear maps.
+Denominator bit lengths add, while the product of the maximum
+absolute row sums after clearing denominators bounds numerator growth.
+Normalization divides by a positive total weight.
+
+Likewise a compression basis consists of original columns and completion
+columns. Clearing each column and applying determinant bounds gives
+polynomial-size inverses and dependence coefficients. Once the
+eliminating index is fixed, the reduction of weights is a rational
+linear map of polynomial size, so the same product estimate applies
+over at most $T$ insertions.
+
+Finally, on rational inputs the prefix optima are sums of at most
+$n$ input differences. Budgets are dyadic multiples with at most
+sixteen replacements per arrival. Scaling and grid comparisons thus
+preserve polynomial bit length in $n$ and the supplied input size.
+Reducing intermediate fractions by the Euclidean algorithm gives the
+claimed polynomial bit cost and completes the computational assertions
+of Theorem~\ref{thm:main}.
+
+\appendix
+
+\section{Accuracy certificates from central cuts}\label{sec:cuts}
+
+Lemma~\ref{lem:cuts} asks for a mixture of responses, while the usual
+volume argument for central cuts produces a thin ellipsoid. To pass
+from one to the other we follow a narrow direction backwards with
+both signs. This specializes the accuracy certificate of Nemirovski,
+Onn and Rothblum~\cite[\S4.3, Algorithm~4.2]{NOR}. We include the
+details because only queries inside the cube produce feasible matching
+decisions. We need a lower bound on their total weight as well as
+rational directions and outward rounding.
+
+\begin{proof}[Proof of Lemma~\ref{lem:cuts}]
+In dimension zero a single query suffices. In positive dimension
+we first construct the cuts, then recover the weights using only
+enclosure at each step. This will let us round the ellipsoids without
+altering the certificate.
+
+\subsection{Forward cuts and a narrow direction}
+
+The initial ellipsoid $E(c,H)=c+H^{1/2}\mathbb B_2^d$ with $c=0$
+and $H=dI$ contains the cube. Its support function is
+$s_E(u)=u^\top c+\sqrt{u^\top Hu}$. When $c$ is outside the cube,
+a signed coordinate vector $v$ gives a box cut
+$v^\top(x-c)\le0$ valid throughout the cube. When $c$ lies in the
+cube, we make a \emph{productive} query and take $v$ to be the gradient
+of the returned function. A zero gradient gives a constant answer
+at least $B$ and ends the search. For a nonzero gradient, every
+point where the answer falls below $B$ belongs to the half-space
+$v^\top(x-c)\le0$. For both box and productive cuts the next
+ellipsoid encloses the retained half of $E$, and no step requires
+knowledge of $B$.
+
+For $d\ge2$ and $D_v=v^\top Hv$, the ideal update is
+\[
+ c_* = c-\frac{Hv}{(d+1)\sqrt{D_v}},\qquad
+ H_* = \frac{d^2}{d^2-1}
+       \left(H-\frac{2(Hv)(Hv)^\top}{(d+1)D_v}\right).
+\]
+In ball coordinates with the first axis along the transformed normal,
+the new center has first coordinate $-1/(d+1)$, with semiaxes
+$d/(d+1)$ along that axis and $d/\sqrt{d^2-1}$ transversely.
+For first coordinate $z\in[-1,0]$ and squared transverse norm at most
+$1-z^2$, the normalized squared norm is at most
+$1+2(d+1)z(z+1)/d^2\le1$, proving enclosure. By $\log(1+a)\le a$
+the log volume ratio is at most
+$-1/(d+1)+(d-1)/(2(d^2-1))=-1/(2(d+1))$.
+For $d=1$ the retained half is itself an interval and we bisect
+exactly.
+
+The outward rounding below preserves enclosure while keeping the
+volume ratio at most $\exp\bigl(-\tfrac{1}{4(d+1)}\bigr)$. Unless
+we obtain a constant response, we perform
+\[
+ T=8d(d+1)\ceil{\log_2(2d/\rho)}\quad\text{cuts}.
+\]
+Relative to the unit ball, the initial volume is $d^{d/2}$, so
+the final volume satisfies
+\[
+    \sqrt{\det H_T}
+       \le d^{d/2}\exp\left(-\frac{T}{4(d+1)}\right)\le\rho^d .
+\]
+Since the positive diagonal pivots of $LDL^\top$ elimination on $H_T$
+multiply to its determinant, some pivot is at most $\rho^2$.
+Completing squares identifies it as the minimum quadratic form on
+the corresponding coordinate vector plus a linear combination of
+its predecessors. The minimizing vector has one coordinate equal to
+one. Dividing it by its largest absolute coordinate therefore yields
+$w$ with $\|w\|_\infty=1$ and $\sqrt{w^\top H_Tw}\le\rho$, rational
+whenever the data are rational.
+
+\subsection{Recovering the productive weights}
+
+We follow $w$ and $-w$ backwards separately so that their terminal
+center terms will cancel. Each pass must include the box cuts, since
+they too may change the direction passed to an earlier cut.
+At a cut with incoming ellipsoid $E(c,H)$ and output
+direction $u$, the preceding direction is determined by
+\[
+ \beta=\max\left\{0,\frac{u^\top Hv}{v^\top Hv}\right\},\qquad
+ u_-=u-\beta v .
+\]
+Writing $H=B_0B_0^\top$ identifies $\beta$ with the projection
+multiplier of \cite[\S4.3]{NOR} for $B_0^\top u,B_0^\top v$. The
+enclosure of the retained half-ellipsoid alone now implies
+\begin{equation}\label{eq:support}
+                s_E(u_-)+\beta v^\top c\le s_{\rm next}(u).
+\end{equation}
+When $\beta=0$ we have $u_-=u$ and a maximizer in the retained
+half. For $\beta>0$, orthogonality $u_-^\top Hv=0$ puts a maximizing
+displacement for $u_-$ on the cut plane, with the center available
+if $u_-=0$. At that point the value in direction $u$ is
+$s_E(u_-)+\beta v^\top c$, proving \eqref{eq:support}.
+
+For $x$ in the cube, the initial direction satisfies
+$u_0^\top x\le s_{E_0}(u_0)$. Telescoping \eqref{eq:support} gives
+\[
+ w^\top x\le s_{E_T}(w)+\sum_i\beta_i^+v_i^\top(x-c_i)
+\]
+and the analogous inequality for $-w$ with multipliers $\beta_i^-$.
+Only after this traversal do we discard the nonpositive box terms.
+
+At a common $x$ the two left sides cancel and the terminal supports
+sum to at most $2\rho$. Thus the productive differences
+$v_i^\top(x-c_i)$ with weights $\beta_i^++\beta_i^-$ sum to at
+least $-2\rho$ throughout the cube.
+
+To normalize these weights we still need a lower bound on their
+sum $W_0$. Evaluating each sign at its own maximizing cube corner
+makes the left sides add to $2\|w\|_1$, while the terminal supports
+are unchanged. Each unweighted productive difference is at most
+$2R$ there, whence
+\[
+             2\le2\|w\|_1\le 2\rho+2R W_0 .
+\]
+It follows that $W_0\ge(1-\rho)/R$. Since $V_i(c_i)\ge B$, normalizing
+the productive weights gives a convex combination with loss at most
+$2\rho/W_0\le4R\rho$ throughout the cube.
+
+\subsection{Outward rounding}
+
+It remains to justify the volume and enclosure bounds for the rational
+updates. For $d\ge2$ we use $\kappa=1/(100d^2)$ and the largest dyadic
+power $e\le\kappa4^{-T-2}/(10d)$. Any finer dyadic mesh would suffice
+for containment, but the stated work and bit estimates use this
+largest power. Alternatively, the current cut number can replace $T$ in this
+choice, using the corresponding lower bound on the least eigenvalue.
+
+We approximate each coordinate of $c_*$ within $e$ on this mesh.
+For the shape matrix we round $(1+\kappa)^2H_*$ symmetrically within
+$e$ per entry and add $deI$. The latter addition compensates for the
+rounding perturbation, whose operator norm is at most $de$. Since
+$H_*\succeq(d/(d+1))^2H$, induction gives a least ideal eigenvalue
+of at least $4^{-T}$ through step $T$. The mesh choice therefore gives
+\[
+ (1+\kappa)^2H_*\preceq H_{\rm next}\preceq(1+\kappa)^3H_*,
+ \qquad \|H_*^{-1/2}(c_{\rm next}-c_*)\|_2\le\kappa .
+\]
+The lower matrix bound and the center error give enclosure by the
+triangle inequality. The upper bound limits the log volume inflation
+to $3d\kappa/2\le1/(4(d+1))$, leaving the required contraction.
+The largest eigenvalue grows by a factor of at most four per cut.
+The reverse passes use the recorded rational matrices and centers,
+so the support argument applies to the actual updates.
+\end{proof}
 
 \section*{Scope of verification}
 
-The analytical proofs above establish the uniform bounds. The
-companion program \texttt{verify.py} uses exact rational arithmetic
-to test the interpolation and restart identities, all-price
-inequalities on selected states, cut certificates, budget changes
-and label assignments. It also checks the selector thresholds,
-the length accounting over binary mergers, the exchanged laws and
-the lower-bound estimates on finite instances. For a tested affine
-function its minimum over the entire price cube is its intercept
-minus the sum of absolute slope coefficients. These tests include
-a stream that starts from the identity and deletes an active site,
-as well as restarts with requests between and outside supply sites.
-For center updates the reference code uses integer square roots
-and tests the shared Newton approximation separately.
+The proofs of Theorems~\ref{thm:main} and~\ref{lem:lift}, including
+the complexity analysis in Section~\ref{sec:work}, are analytic.
+An earlier partial formalization concerned a
+$\sqrt{\floor{\log_2(n+1)}}/18$ lower bound, a deterministic $2n-1$
+prefix guarantee and an $O(\log^2 n)$ prefix guarantee with finitely
+many fair bits. It also addressed a centerpoint proof of
+Lemma~\ref{lem:cuts} and individual arithmetic estimates. Neither
+theorem depends on that work.
 
-The accompanying partial Lean~4 formalization proves the
-$\sqrt{\floor{\log_2(n+1)}}/18$ lower bound, a deterministic
-$(2n-1)$ prefix guarantee, and a general $O(\log^2 n)$ prefix
-guarantee with finitely many fair bits. It proves Lemma~\ref{lem:cuts}
-in the adaptive query model by a centerpoint argument. Separate
-circuit bounds cover matrix updates and reverse projections given
-the normals and final direction. The fixed-configuration and capacity bounds, the
-unrestricted geometric estimates, the general square-root algorithm,
-its total random-bit and work bounds and the bit analysis are
-analytical. The formal circuit for scalar approximation uses bisection.
+The accompanying program \texttt{verify.py} uses exact rational
+arithmetic on finite instances. For selected states in
+Sections~\ref{sec:oracle} and~\ref{sec:affine} it checks the
+interpolation and restart identities, the martingale identity and
+the inequality over the entire price cube. The minimum of a tested
+affine function on that cube is its intercept minus the sum of the
+absolute slope coefficients. For \eqref{eq:Tb} the program tests
+a finite model at $b=4,5,6,8$ and checks the corresponding weighted
+sum. The argument for all $3\le b\le10$ and the integral estimate
+are analytic.
+
+One grid test starts from the identity on $X=\{0,1,3\}$ with supply
+$(132,0,0)$. It deletes an active site at the 128th request and checks
+the resulting fractional price scores on the next four arrivals.
+This test includes two sites with zero supply, whereas the ordinary
+real-coordinate algorithm uses only rounded supply sites. Other tests
+cover restarts with requests between and outside the supply sites,
+budget changes, label assignments, the selection thresholds and the
+length count for binary mergers. For Section~\ref{sec:lower} the
+program checks exchanged laws and lower-bound estimates on finite
+instances. It also checks cut certificates from Appendix~\ref{sec:cuts}.
+The reference code uses coordinatewise integer square roots for center
+updates and tests the shared Newton approximation separately.
 
 \section*{Author contributions and use of AI}
 
-Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{10}
 \small
+
+\bibitem{ACEPS}
+Antonios Antoniadis, Christian Coester, Marek Eli\'a\v{s}, Adam Polak and Bertrand Simon.
+\href{https://arxiv.org/abs/2003.02144}{Online metric algorithms with untrusted predictions}.
+In \emph{ICML 2020}, PMLR \textbf{119}, 345--355, 2020.
+
+\bibitem{AFT}
+Antonios Antoniadis, Carsten Fischer and Andreas T\"onnis.
+\href{https://arxiv.org/abs/1712.07099}{A collection of lower bounds for online matching on the line}.
+In \emph{Proceedings of the 13th LATIN}, 52--65, 2018.
 
 \bibitem{AMPU}
 Stephen Arndt, Benjamin Moseley, Kirk Pruhs and Marc Uetz.
@@ -1833,6 +2432,11 @@ Anupam Gupta and Kevin Lewi.
 \doi{10.1007/978-3-642-31594-7_36}{The online metric matching problem for doubling metrics}.
 In \emph{ICALP 2012}, Part~I, LNCS \textbf{7391}, 424--435, 2012.
 
+\bibitem{GR26}
+Parth Gor and Sourya Roy.
+\href{https://arxiv.org/abs/2612.47451}{Optimal online metric matching on the line}.
+arXiv:2612.47451, December 29, 2026.
+
 \bibitem{GRV}
 Parth Gor, Sourya Roy and Kasturi Varadarajan.
 \href{https://arxiv.org/abs/2609.25292}{Near-optimal online metric matching on $\Delta$-ary HSTs}.
@@ -1842,6 +2446,11 @@ arXiv:2609.25292, 2026.
 Tsubasa Harada.
 \href{https://hexagonmath.org/2612.08569v1}{An $o(\log^2 n)$-competitive randomized algorithm for online metric matching}.
 Hexagon 2612.08569, 2026.
+
+\bibitem{KMV}
+Samir Khuller, Stephen~G. Mitchell and Vijay~V. Vazirani.
+\doi{10.1016/0304-3975(94)90042-6}{On-line algorithms for weighted bipartite matching and stable marriages}.
+\emph{Theoretical Computer Science} \textbf{127}(2), 255--267, 1994.
 
 \bibitem{KP}
 B. Kalyanasundaram and K. Pruhs.

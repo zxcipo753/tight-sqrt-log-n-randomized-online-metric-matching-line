@@ -1,9 +1,5 @@
 {
-  "title": "Polynomial-Time Tight Θ(√(log n))-Competitive Randomized Online Metric Matching on the Real Line",
-  "upload_type": "publication",
-  "publication_type": "preprint",
-  "publication_date": "2026-12-29",
-  "version": "1.1.2",
+  "title": "The Optimal Competitive Ratio for Randomized Online Matching on the Line",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -14,21 +10,35 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "We characterize the optimal randomized competitive ratio for online metric matching on the real line for each fixed list of servers. Let H be the largest entropy, over intervals with server endpoints, of the lengths of the consecutive gaps divided by the interval length. The optimal ratio is Θ(√(1 + H)). In particular the worst ratio over placements of a ≥ 2 distinct sites is Θ(√(log a)) for every prescribed vector of positive integer capacities. The same entropy governs the spatial Lipschitz constant needed to dominate a supermartingale by a martingale with the same initial prices. The affine construction tests prices only at supply sites. In the lower bound, exchanging the probability masses of sibling intervals controls the expected imbalance on irregular sets. For n explicitly listed labels, the algorithm uses O(log n) fair bits in total and O((a⁴ + n²) log(2n)) exact arithmetic operations and comparisons per arrival. Its expected guarantee holds on every fixed prefix against an oblivious adversary, with no advice, lookahead, reassignment or additive loss.",
+  "version": "1.1.3",
+  "publication_date": "2026-12-29",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "access_right": "open",
   "license": "cc-by-4.0",
-  "contributors": [
-    {
-      "name": "Peng, Qian",
-      "orcid": "0009-0009-2486-2485",
-      "type": "ContactPerson"
-    }
+  "description": "First released on 2026-12-29 under the title \"Polynomial-Time Tight Θ(√(log n))-Competitive Randomized Online Metric Matching on the Real Line\" (v1 DOI: 10.5281/zenodo.25750843); For irrevocable online matching to $n\\ge2$ known labeled servers on the line, we give a polynomial-time randomized algorithm with optimal worst-case competitive ratio $\\Theta(\\sqrt{\\log n})$ against an oblivious adversary. This improves the $O(\\log n)$ bound of Gupta and Lewi and matches the lower bound of Peserico and Scquizzato up to constants. For each placement on $a\\ge2$ distinct sites the optimal ratio is $\\Theta(\\sqrt{1+H})$, where $H$ is the maximum base-two entropy of the relative gap lengths over intervals with distinct server endpoints. For any prescribed positive integer capacities, the worst placement gives $\\Theta(\\sqrt{\\log a})$. We lift the dual price supermartingale to a dominating martingale with unchanged initial values. Counting scales from each gap's own length bounds the length-weighted mean squared slope by $O(1+H)$, and decreasing interpolation weights as slopes approach their limits yields the sharp spatial Lipschitz loss $\\Theta(\\sqrt{1+H})$. For the lower bound we exchange masses of sibling intervals, keeping the mean signed imbalance at every cut in $[-1,1]$. Since the lift is affine in the price at each state, prices at server sites suffice to mix responses. The expected guarantee holds on every fixed prefix without additive loss. The algorithm needs no advice or lookahead, uses $O(\\log n)$ fair bits in total and has polynomial bit complexity for rational inputs.",
+  "keywords": [
+    "online matching",
+    "competitive analysis",
+    "randomized algorithms",
+    "martingales",
+    "gap entropy"
   ],
   "related_identifiers": [
     {
+      "identifier": "10.5281/zenodo.25750842",
+      "relation": "isVersionOf",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25758166",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    },
+    {
       "identifier": "https://github.com/zxcipo753/tight-sqrt-log-n-randomized-online-metric-matching-line",
       "relation": "isSupplementedBy",
-      "scheme": "url",
-      "resource_type": "software"
+      "scheme": "url"
     }
   ]
 }
